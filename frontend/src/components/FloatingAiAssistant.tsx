@@ -165,18 +165,18 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-3 w-[calc(100vw-2.5rem)] sm:w-[390px] h-[540px] max-h-[78vh] bg-[#111216] border border-white/15 rounded-2xl shadow-[0_28px_80px_-16px_rgba(0,0,0,0.92)] flex flex-col overflow-hidden"
+            className="mb-3 w-[calc(100vw-2.5rem)] sm:w-[390px] h-[540px] max-h-[78vh] obsidian-bento-glow rounded-3xl flex flex-col overflow-hidden"
             role="dialog"
             aria-label="GUNA Self Drive AI Availability Assistant"
           >
             {/* Header */}
-            <div className="px-4 py-3.5 bg-[#17181e] border-b border-white/10 flex items-center justify-between gap-3">
+            <div className="px-4 py-3.5 bg-[#140E0A]/92 border-b border-[#FF8A2B]/20 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#d9620b] to-[#E5B45F] flex items-center justify-center shrink-0">
-                  <Bot className="w-4.5 h-4.5 text-[#090b10]" aria-hidden="true" />
+                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#FF9D42] via-[#F26B1D] to-[#C94808] flex items-center justify-center shrink-0 shadow-[0_6px_18px_-4px_rgba(242,107,29,0.75)]">
+                  <Bot className="w-4.5 h-4.5 text-white" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-white truncate">
+                  <h3 className="text-sm font-bold text-[#FAF7F2] truncate">
                     GUNA Live Availability Bot
                   </h3>
                   <p className="text-[11px] text-emerald-400 font-medium truncate">
@@ -191,7 +191,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                   onClick={handleReset}
                   title="New conversation"
                   aria-label="Start new conversation"
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 text-[#A89E96] hover:text-[#FAF7F2] rounded-full hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -199,7 +199,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                   type="button"
                   onClick={() => setIsOpen(false)}
                   aria-label="Close AI chat"
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 text-[#A89E96] hover:text-[#FAF7F2] rounded-full hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -209,7 +209,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
             {/* Messages */}
             <div
               ref={scrollRef}
-              className="flex-1 overflow-y-auto px-4 py-4 space-y-3.5 text-sm"
+              className="flex-1 overflow-y-auto px-4 py-4 space-y-3.5 text-sm bg-[#0A0806]/85"
             >
               {messages.map((msg) => (
                 <div
@@ -221,25 +221,25 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-wrap text-[13px] ${
                       msg.role === 'user'
-                        ? 'bg-[#E8761A] text-white rounded-br-sm'
-                        : 'bg-[#1c1d24] text-zinc-100 border border-white/10 rounded-bl-sm'
+                        ? 'bg-gradient-to-r from-[#F26B1D] to-[#C94808] text-white rounded-br-sm shadow-[0_8px_20px_-6px_rgba(242,107,29,0.65)]'
+                        : 'bg-[#16100C] text-[#FAF7F2] border border-[#FF8A2B]/20 rounded-bl-sm'
                     }`}
                   >
                     {msg.text}
                   </div>
 
                   {msg.savedEnquiry && (
-                    <div className="mt-2 w-[92%] bg-emerald-950/60 border border-emerald-400/35 rounded-xl p-3 text-xs space-y-1.5">
+                    <div className="mt-2 w-[92%] bg-emerald-950/60 border border-emerald-400/35 rounded-2xl p-3 text-xs space-y-1.5">
                       <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
                         <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>Auto-Enquiry Saved · {msg.savedEnquiry.referenceCode}</span>
                       </div>
-                      <p className="text-white font-semibold">
+                      <p className="text-[#FAF7F2] font-semibold">
                         {msg.savedEnquiry.vehicleLabel} ({msg.savedEnquiry.packageSummary})
                       </p>
-                      <p className="text-zinc-300 tabular-nums">
+                      <p className="text-[#D6CBC0] tabular-nums">
                         Rent:{' '}
-                        <strong className="text-[#FACC15]">
+                        <strong className="text-[#FFB86C]">
                           {formatINR(msg.savedEnquiry.estimatedTotal)}
                         </strong>{' '}
                         · Online with fee: {formatINR(msg.savedEnquiry.totalPayableOnline)} ·{' '}
@@ -253,16 +253,16 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                               setIsOpen(false);
                               onGoToBooking();
                             }}
-                            className="px-2.5 py-1 text-[11px] font-semibold text-white bg-[#E8761A] hover:bg-[#d16510] rounded-lg cursor-pointer"
+                            className="btn-amber-pill px-3 py-1 text-[11px] font-semibold cursor-pointer"
                           >
                             Pay Online Now
                           </button>
                         )}
                         <a
                           href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 bg-white/10 hover:bg-white/15 rounded-lg"
+                          className="btn-obsidian-pill inline-flex items-center gap-1 px-3 py-1 text-[11px] font-semibold"
                         >
-                          <PhoneCall className="w-3 h-3" aria-hidden="true" />
+                          <PhoneCall className="w-3 h-3 text-[#FF8A2B]" aria-hidden="true" />
                           <span>Call Vijay</span>
                         </a>
                       </div>
@@ -279,7 +279,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                       key={prompt}
                       type="button"
                       onClick={() => void sendMessage(prompt)}
-                      className="px-2.5 py-1.5 text-xs text-amber-200 bg-[#E8761A]/15 hover:bg-[#E8761A]/25 border border-[#E8761A]/30 rounded-lg text-left transition-colors cursor-pointer"
+                      className="px-3 py-1.5 text-xs text-[#FFD1A1] bg-[#FF8A2B]/14 hover:bg-[#FF8A2B]/24 border border-[#FF8A2B]/32 rounded-full text-left transition-colors cursor-pointer"
                     >
                       {prompt}
                     </button>
@@ -288,8 +288,8 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
               )}
 
               {sending && (
-                <div className="flex items-center gap-2 text-xs text-zinc-400 bg-[#1c1d24] border border-white/10 rounded-xl px-3 py-2 w-fit">
-                  <Loader2 className="w-3.5 h-3.5 text-[#E8761A] animate-spin" aria-hidden="true" />
+                <div className="flex items-center gap-2 text-xs text-[#A89E96] bg-[#16100C] border border-[#FF8A2B]/20 rounded-xl px-3 py-2 w-fit">
+                  <Loader2 className="w-3.5 h-3.5 text-[#FF8A2B] animate-spin" aria-hidden="true" />
                   <span>Checking live fleet availability...</span>
                 </div>
               )}
@@ -297,12 +297,12 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
               {errorText && (
                 <div
                   role="alert"
-                  className="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-xl px-3 py-2.5 space-y-1.5"
+                  className="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-2xl px-3 py-2.5 space-y-1.5"
                 >
                   <p>{errorText}</p>
                   <a
                     href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                    className="inline-flex items-center gap-1 font-semibold text-[#FACC15] hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[#FFB86C] hover:underline"
                   >
                     <PhoneCall className="w-3 h-3" aria-hidden="true" />
                     <span>Call {BUSINESS_INFO.phones[0]}</span>
@@ -314,7 +314,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
             {/* Composer */}
             <form
               onSubmit={handleFormSubmit}
-              className="p-3 bg-[#15161c] border-t border-white/10 flex items-center gap-2"
+              className="p-3 bg-[#140E0A]/92 border-t border-[#FF8A2B]/18 flex items-center gap-2"
             >
               <input
                 ref={inputRef}
@@ -324,13 +324,13 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                 placeholder="Ask availability, rates, or book..."
                 maxLength={500}
                 disabled={sending}
-                className="flex-1 h-10 px-3.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 bg-[#0b0b0d] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                className="obsidian-input flex-1 h-10 px-3.5 text-xs sm:text-sm rounded-full"
               />
               <button
                 type="submit"
                 disabled={sending || !input.trim()}
                 aria-label="Send message"
-                className="w-10 h-10 inline-flex items-center justify-center text-white bg-gradient-to-r from-[#d9620b] to-[#E8761A] hover:brightness-110 disabled:opacity-45 rounded-xl shrink-0 transition-all cursor-pointer"
+                className="btn-amber-pill w-10 h-10 inline-flex items-center justify-center disabled:opacity-45 shrink-0 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -346,7 +346,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label={isOpen ? 'Close GUNA AI assistant' : 'Open GUNA AI availability assistant'}
-        className="inline-flex items-center gap-2.5 px-4 py-3 text-xs sm:text-sm font-bold text-[#090b10] bg-gradient-to-r from-[#F0C97E] via-[#E5B45F] to-[#E8761A] hover:brightness-110 rounded-full shadow-[0_14px_36px_-6px_rgba(232,118,26,0.7)] transition-all cursor-pointer"
+        className="btn-amber-pill inline-flex items-center gap-2.5 px-5 py-3 text-xs sm:text-sm font-semibold cursor-pointer"
       >
         {isOpen ? (
           <X className="w-4 h-4 shrink-0" aria-hidden="true" />

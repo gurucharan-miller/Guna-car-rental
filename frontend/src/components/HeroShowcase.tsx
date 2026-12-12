@@ -249,12 +249,13 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
 
   return (
     <section
+      data-nav-theme="dark"
       onMouseMove={handlePointerMove}
       onMouseLeave={() => setParallax({ x: 0, y: 0 })}
-      className="relative w-full min-h-[86vh] lg:min-h-[94vh] bg-[#060911] overflow-hidden border-b border-white/10 flex flex-col justify-between"
+      className="relative w-full min-h-[86vh] lg:min-h-[94vh] bg-[#050403] overflow-hidden border-b border-[#FF8A2B]/25 flex flex-col justify-between"
     >
       {/* Full-Bleed Animated Night-Drive Luxury SUV Layer */}
-      <div className="absolute inset-0 overflow-hidden bg-[#060911]">
+      <div className="absolute inset-0 overflow-hidden bg-[#050403]">
         {!heroImgFailed ? (
           <motion.div
             animate={{
@@ -289,7 +290,7 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
             />
           </motion.div>
         ) : (
-          <div className="w-full h-full bg-[radial-gradient(ellipse_at_70%_55%,#271a0d_0%,#080d1a_58%,#05070d_100%)]" />
+          <div className="w-full h-full bg-[radial-gradient(ellipse_at_70%_55%,#3b1806_0%,#0e0906_58%,#050403_100%)]" />
         )}
 
         {/* 60fps Moving Road Reflections, Volumetric Headlight Cones & Atmosphere Canvas */}
@@ -299,25 +300,38 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
           className="absolute inset-0 w-full h-full pointer-events-none"
         />
 
-        {/* Measured cinema scrims for left typography & top nav legibility */}
+        {/* Measured obsidian cinema scrims for left typography & top nav legibility */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#060911]/88 via-[#060911]/45 to-transparent lg:via-[#060911]/25 pointer-events-none"
+          className="absolute inset-0 bg-gradient-to-r from-[#050403]/92 via-[#080503]/55 to-transparent lg:via-[#080503]/30 pointer-events-none"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#060911]/85 via-[#060911]/35 to-transparent pointer-events-none"
+          className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#050403]/90 via-[#050403]/40 to-transparent pointer-events-none"
+        />
+        {/* Video-inspired diagonal burnt-orange light beam cutting from top-right */}
+        <motion.div
+          aria-hidden="true"
+          initial={{ opacity: 0, x: 40, y: -30 }}
+          animate={{ opacity: 0.72, x: 0, y: 0 }}
+          transition={{ duration: 1.1, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="amber-diagonal-beam absolute -top-24 -right-24 w-[62vw] max-w-[780px] h-[72vh] mix-blend-screen"
+        />
+        {/* Signature Warm Burnt-Orange Ambient Horizon Glow at Base of Hero */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-52 bg-[radial-gradient(ellipse_85%_75%_at_50%_100%,rgba(255,124,28,0.42)_0%,rgba(204,72,10,0.18)_42%,rgba(5,4,3,0.92)_85%)] pointer-events-none"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#0b0b0d] via-[#0b0b0d]/45 to-transparent pointer-events-none"
+          className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#FF9A3C]/70 to-transparent pointer-events-none"
         />
       </div>
 
       {/* Top Spacer for Fixed Transparent Navbar */}
       <div className="h-20 sm:h-24 shrink-0" aria-hidden="true" />
 
-      {/* Center-Left Monumental Stacked Display Headline (matching reference layout) */}
+      {/* Center-Left Monumental Stacked Display Headline */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 my-auto py-12 lg:py-16">
         <div className="max-w-xl">
           <motion.div
@@ -326,8 +340,11 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
             transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
             className="flex items-center gap-3 mb-5"
           >
-            <span className="w-8 h-[1.5px] bg-[#E5B869]" aria-hidden="true" />
-            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#E5B869]">
+            <span
+              className="w-8 h-[1.5px] bg-gradient-to-r from-[#FF9A3C] to-[#F26B1D]"
+              aria-hidden="true"
+            />
+            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#FFB26B]">
               Self-Drive Car Rental · Trichy
             </p>
           </motion.div>
@@ -339,22 +356,44 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
               fontSize: 'clamp(3.3rem, 7.6vw, 6.75rem)',
             }}
           >
-            {['DRIVE IT!', 'LIKE YOU OWN', 'THE NIGHT.'].map((line, idx) => (
-              <motion.span
-                key={line}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.72,
-                  delay: 0.12 + idx * 0.11,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="block bg-gradient-to-b from-[#FDE8BD] via-[#D9A75A] to-[#8C612B] bg-clip-text text-transparent drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
-              >
-                {line}
-              </motion.span>
+            {['DRIVE IT!', 'LIKE YOU', 'OWN IT!'].map((line, idx) => (
+              <span key={line} className="block overflow-hidden pb-1">
+                <motion.span
+                  initial={{ opacity: 0, y: '105%', filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, y: '0%', filter: 'blur(0px)' }}
+                  transition={{
+                    duration: 0.72,
+                    delay: 0.22 + idx * 0.1,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="block bg-gradient-to-b from-[#FFF5E8] via-[#FFC078] to-[#D96518] bg-clip-text text-transparent drop-shadow-[0_12px_30px_rgba(0,0,0,0.75)]"
+                >
+                  {line}
+                </motion.span>
+              </span>
             ))}
           </h1>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-8 flex flex-wrap items-center gap-3.5"
+          >
+            <button
+              type="button"
+              onClick={onScrollToSearch}
+              className="btn-amber-pill inline-flex items-center justify-center px-7 py-3 text-sm font-semibold whitespace-nowrap cursor-pointer"
+            >
+              Search Available Cars
+            </button>
+            <a
+              href="#rates"
+              className="btn-obsidian-pill inline-flex items-center justify-center px-6 py-3 text-sm font-medium text-[#EFE7DE] whitespace-nowrap"
+            >
+              View 24-Hr Rates
+            </a>
+          </motion.div>
         </div>
       </div>
 
@@ -370,15 +409,15 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
         >
           <svg
             viewBox="0 0 100 100"
-            className="w-full h-full overflow-visible drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]"
+            className="w-full h-full overflow-visible drop-shadow-[0_6px_22px_rgba(242,107,29,0.28)]"
           >
-            {/* Subtle dark dial glass */}
+            {/* Subtle dark obsidian dial glass */}
             <circle
               cx="50"
               cy="50"
               r="42"
-              fill="rgba(8, 11, 18, 0.55)"
-              stroke="rgba(255,255,255,0.12)"
+              fill="rgba(10, 7, 5, 0.68)"
+              stroke="rgba(255,148,58,0.28)"
               strokeWidth="1"
             />
             {/* Tick marks around 240° sweep */}
@@ -395,7 +434,7 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
                   y1={50 + Math.sin(rad) * r1}
                   x2={50 + Math.cos(rad) * r2}
                   y2={50 + Math.sin(rad) * r2}
-                  stroke={isMajor ? 'rgba(229,184,105,0.85)' : 'rgba(255,255,255,0.28)'}
+                  stroke={isMajor ? 'rgba(255,168,86,0.9)' : 'rgba(255,255,255,0.24)'}
                   strokeWidth={isMajor ? '1.5' : '0.9'}
                   strokeLinecap="round"
                 />
@@ -407,19 +446,19 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
               cy="50"
               r="36"
               fill="none"
-              stroke="rgba(255,255,255,0.12)"
+              stroke="rgba(255,255,255,0.1)"
               strokeWidth="2.4"
               strokeDasharray={`${maxArcSpan} ${arcCircumference}`}
               transform="rotate(150 50 50)"
               strokeLinecap="round"
             />
-            {/* Dynamic active golden-orange speed arc */}
+            {/* Dynamic active amber-orange speed arc */}
             <circle
               cx="50"
               cy="50"
               r="36"
               fill="none"
-              stroke="#E8761A"
+              stroke="#FF8A2B"
               strokeWidth="2.8"
               strokeDasharray={`${activeArcLength} ${arcCircumference}`}
               transform="rotate(150 50 50)"
@@ -436,20 +475,20 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
                 y1="50"
                 x2="50"
                 y2="20"
-                stroke="#FACC15"
+                stroke="#FFD199"
                 strokeWidth="1.6"
                 strokeLinecap="round"
               />
-              <circle cx="50" cy="50" r="2.6" fill="#E8761A" />
+              <circle cx="50" cy="50" r="2.6" fill="#F26B1D" />
             </g>
           </svg>
 
           {/* Digital KM/H readout centered near bottom of gauge */}
           <div className="absolute inset-0 flex flex-col items-center justify-end pb-4 sm:pb-5 pointer-events-none">
-            <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#FDE6B0] leading-none">
+            <span className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#FFE3C2] leading-none">
               {String(speedKmh).padStart(3, '0')}
             </span>
-            <span className="text-[8px] font-semibold tracking-[0.18em] text-zinc-400 mt-0.5">
+            <span className="text-[8px] font-semibold tracking-[0.18em] text-[#A89E96] mt-0.5">
               KM/H
             </span>
           </div>
@@ -465,7 +504,7 @@ export function HeroShowcase({ onScrollToSearch }: HeroShowcaseProps) {
           transition={{ duration: 0.65, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.95 }}
-          className="w-11 h-11 rounded-full border border-[#E5B869]/55 bg-[#060911]/55 backdrop-blur-sm text-[#FDE6B0] hover:border-[#E8761A] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          className="w-11 h-11 rounded-full border border-[#FF9A3C]/55 bg-[#0D0906]/75 backdrop-blur-sm text-[#FFE3C2] hover:border-[#FF8A2B] hover:shadow-[0_0_24px_-4px_rgba(242,107,29,0.7)] hover:text-white flex items-center justify-center transition-all cursor-pointer"
         >
           <motion.span
             animate={{ y: [0, 3, 0] }}

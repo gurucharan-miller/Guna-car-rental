@@ -40,11 +40,13 @@ import {
   formatINR,
   getDefaultDateTimeRange,
   getDisplayPhotoForVehicle,
+  getFallbackStudioPhotoForVehicle,
   matchesSeaterFilter,
   RENT_PACKAGE_META,
   sanitizeText,
 } from '../utils/rental';
 import { VehicleEditorialVisual } from './GunaBrandMark';
+import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
 
 interface RazorpayHandlerResponse {
   razorpay_order_id: string;
@@ -119,10 +121,17 @@ const SEATER_OPTIONS: { id: SeaterFilter; label: string }[] = [
 ];
 
 function FleetCardImage({ vehicle }: { vehicle: VehicleRecord }) {
+  const primaryUrl = getDisplayPhotoForVehicle(vehicle);
+  const studioFallbackUrl = getFallbackStudioPhotoForVehicle(vehicle);
+  const [activeSrc, setActiveSrc] = useState(primaryUrl);
   const [imgFailed, setImgFailed] = useState(false);
-  const photoUrl = getDisplayPhotoForVehicle(vehicle);
 
-  if (!photoUrl || imgFailed) {
+  useEffect(() => {
+    setActiveSrc(primaryUrl);
+    setImgFailed(false);
+  }, [primaryUrl]);
+
+  if (!activeSrc || imgFailed) {
     return (
       <VehicleEditorialVisual
         make={vehicle.make}
@@ -135,12 +144,18 @@ function FleetCardImage({ vehicle }: { vehicle: VehicleRecord }) {
 
   return (
     <img
-      src={photoUrl}
+      src={activeSrc}
       alt={`${vehicle.make} ${vehicle.model} ${vehicle.category} self-drive car rental in Tiruchirappalli — GUNA Rent A Car`}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setImgFailed(true)}
+      onError={() => {
+        if (activeSrc !== studioFallbackUrl) {
+          setActiveSrc(studioFallbackUrl);
+        } else {
+          setImgFailed(true);
+        }
+      }}
       className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
     />
   );
@@ -596,54 +611,59 @@ export function FleetSection({
   return (
     <section
       id="fleet"
-      className="relative py-16 sm:py-20 bg-[#0b0b0d] border-b border-white/10"
+      data-nav-theme="light"
+      className="relative py-20 sm:py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-hidden"
     >
       <div id="book" className="sr-only" aria-hidden="true" />
 
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E8761A]/50 to-transparent"
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FF8A2B]/60 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 w-[min(920px,95vw)] h-[360px] rounded-full opacity-75"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(255,146,56,0.14) 0%, rgba(242,107,29,0.05) 48%, rgba(250,250,250,0) 76%)',
+          filter: 'blur(26px)',
+        }}
       />
 
-      <div className="max-w-7xl mx-auto px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mx-auto text-center mb-10"
-        >
-          <p className="text-xs sm:text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+      <div className="relative max-w-7xl mx-auto px-6">
+        <MaskedReveal className="max-w-2xl mx-auto text-center mb-12">
+          <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2.5">
             Search Availability &amp; Book Your Car
           </p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Tell us your trip details in one step
+          <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0B0908]">
+            Tell us your trip details{' '}
+            <span className="text-[#766D66]">in one step</span>
           </h2>
-          <p className="mt-3 text-base text-zinc-400 leading-relaxed">
+          <p className="mt-4 text-base text-[#5A524C] leading-relaxed">
             Choose your rent package, seater, pickup location, travel dates, and contact details
             below to see live car availability, real photos, and instant Razorpay checkout.
           </p>
-        </motion.div>
+        </MaskedReveal>
 
         {/* Single Unified 1-Column Filter & Booking Details Form */}
         <motion.form
           onSubmit={handleSearchSubmit}
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.6, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-          className="max-w-2xl mx-auto bg-[#141418] border border-white/10 rounded-2xl p-6 sm:p-8 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.85)] space-y-5"
+          initial={{ opacity: 0, y: 24, scale: 0.985 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={SCROLL_VIEWPORT}
+          transition={{ duration: 0.6, delay: 0.06, ease: CHOREO_EASE }}
+          className="max-w-2xl mx-auto light-bento rounded-3xl p-6 sm:p-8 space-y-5"
           noValidate
         >
           {/* 1. Rent Package */}
           <div>
-            <span className="block text-xs font-semibold text-zinc-300 mb-2">
+            <span className="block text-xs font-semibold text-[#1C1714] mb-2">
               1. Rent Package *
             </span>
             <div
               role="radiogroup"
               aria-label="Select rental package"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-[#0b0b0d] border border-white/10 rounded-xl"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-[#F3F1ED] border border-black/[0.08] rounded-2xl"
             >
               {PACKAGE_OPTIONS.map((pkg) => {
                 const active = searchCriteria.rentPackage === pkg;
@@ -654,10 +674,10 @@ export function FleetSection({
                     role="radio"
                     aria-checked={active}
                     onClick={() => handlePackageSelect(pkg)}
-                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                       active
-                        ? 'bg-[#E8761A] text-white shadow-[0_8px_20px_-6px_rgba(232,118,26,0.7)]'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                        ? 'bg-gradient-to-b from-[#FF9D42] via-[#F26B1D] to-[#C94808] text-white shadow-[0_6px_18px_-4px_rgba(242,107,29,0.58)] border border-[#FFBE78]/50'
+                        : 'text-[#5A524C] hover:text-[#0B0908] hover:bg-white/80'
                     }`}
                   >
                     {RENT_PACKAGE_META[pkg].label}
@@ -665,21 +685,21 @@ export function FleetSection({
                 );
               })}
             </div>
-            <p className="mt-1.5 text-xs text-zinc-400">
+            <p className="mt-1.5 text-xs text-[#766D66]">
               {RENT_PACKAGE_META[searchCriteria.rentPackage].shortDesc}
             </p>
           </div>
 
           {/* 2. Seater */}
           <div>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2">
-              <Users className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2">
+              <Users className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
               <span>2. Seater Preference *</span>
             </span>
             <div
               role="radiogroup"
               aria-label="Select seating capacity"
-              className="grid grid-cols-3 gap-1.5 p-1 bg-[#0b0b0d] border border-white/10 rounded-xl"
+              className="grid grid-cols-3 gap-1.5 p-1.5 bg-[#F3F1ED] border border-black/[0.08] rounded-2xl"
             >
               {SEATER_OPTIONS.map((opt) => {
                 const active = searchCriteria.seater === opt.id;
@@ -693,10 +713,10 @@ export function FleetSection({
                       onCriteriaChange({ ...searchCriteria, seater: opt.id });
                       setSearchError(null);
                     }}
-                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                       active
-                        ? 'bg-white text-[#0b0b0d]'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                        ? 'bg-[#0B0908] text-[#FAF7F2] shadow-sm'
+                        : 'text-[#5A524C] hover:text-[#0B0908] hover:bg-white/80'
                     }`}
                   >
                     {opt.label}
@@ -710,9 +730,9 @@ export function FleetSection({
           <div>
             <label
               htmlFor="search-pickup-location"
-              className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
             >
-              <MapPin className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+              <MapPin className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
               <span>3. Pick Location *</span>
             </label>
             <select
@@ -721,10 +741,10 @@ export function FleetSection({
               onChange={(e) =>
                 onCriteriaChange({ ...searchCriteria, pickupLocation: e.target.value })
               }
-              className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white focus:outline-none focus:border-[#E8761A] transition-colors"
+              className="light-input w-full h-12 px-4 text-sm rounded-xl"
             >
               {PICKUP_LOCATIONS.map((loc) => (
-                <option key={loc} value={loc} className="bg-[#141418] text-white">
+                <option key={loc} value={loc} className="bg-white text-[#0B0908]">
                   {loc}
                 </option>
               ))}
@@ -735,9 +755,9 @@ export function FleetSection({
           <div>
             <label
               htmlFor="search-pick-date"
-              className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
             >
-              <Calendar className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+              <Calendar className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
               <span>4. Pick Date &amp; Time *</span>
             </label>
             <input
@@ -749,7 +769,7 @@ export function FleetSection({
                 setSearchError(null);
               }}
               required
-              className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white tabular-nums focus:outline-none focus:border-[#E8761A] transition-colors"
+              className="light-input w-full h-12 px-4 text-sm rounded-xl tabular-nums"
             />
           </div>
 
@@ -757,9 +777,9 @@ export function FleetSection({
           <div>
             <label
               htmlFor="search-drop-date"
-              className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
             >
-              <Calendar className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+              <Calendar className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
               <span>5. Drop / Return Date &amp; Time *</span>
             </label>
             <input
@@ -771,18 +791,18 @@ export function FleetSection({
                 setSearchError(null);
               }}
               required
-              className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white tabular-nums focus:outline-none focus:border-[#E8761A] transition-colors"
+              className="light-input w-full h-12 px-4 text-sm rounded-xl tabular-nums"
             />
           </div>
 
-          <div className="pt-2 border-t border-white/10 space-y-5">
+          <div className="pt-3 border-t border-black/[0.08] space-y-5">
             {/* 6. Full Name */}
             <div>
               <label
                 htmlFor="customer-name"
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
               >
-                <User className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                <User className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                 <span>6. Full Name *</span>
               </label>
               <input
@@ -796,7 +816,7 @@ export function FleetSection({
                 }}
                 placeholder="e.g. Rajesh Kumar"
                 maxLength={100}
-                className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E8761A] transition-colors"
+                className="light-input w-full h-12 px-4 text-sm rounded-xl placeholder:text-[#948B84]"
               />
             </div>
 
@@ -804,9 +824,9 @@ export function FleetSection({
             <div>
               <label
                 htmlFor="customer-phone"
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
               >
-                <Phone className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                <Phone className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                 <span>7. Mobile Number *</span>
               </label>
               <input
@@ -820,7 +840,7 @@ export function FleetSection({
                 }}
                 placeholder="10-digit mobile number"
                 maxLength={18}
-                className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white placeholder:text-zinc-500 tabular-nums focus:outline-none focus:border-[#E8761A] transition-colors"
+                className="light-input w-full h-12 px-4 text-sm rounded-xl tabular-nums placeholder:text-[#948B84]"
               />
             </div>
 
@@ -828,9 +848,9 @@ export function FleetSection({
             <div>
               <label
                 htmlFor="customer-email"
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
               >
-                <Mail className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                <Mail className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                 <span>8. Email (Optional)</span>
               </label>
               <input
@@ -840,7 +860,7 @@ export function FleetSection({
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 placeholder="you@example.com"
                 maxLength={120}
-                className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E8761A] transition-colors"
+                className="light-input w-full h-12 px-4 text-sm rounded-xl placeholder:text-[#948B84]"
               />
             </div>
 
@@ -848,9 +868,9 @@ export function FleetSection({
             <div>
               <label
                 htmlFor="customer-notes"
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300 mb-2"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
               >
-                <Navigation className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                <Navigation className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                 <span>9. Destination / Trip Notes (Optional)</span>
               </label>
               <input
@@ -860,7 +880,7 @@ export function FleetSection({
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Trichy to Kodaikanal"
                 maxLength={400}
-                className="w-full h-12 px-3.5 text-sm bg-[#0b0b0d] border border-white/15 rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E8761A] transition-colors"
+                className="light-input w-full h-12 px-4 text-sm rounded-xl placeholder:text-[#948B84]"
               />
             </div>
           </div>
@@ -870,7 +890,7 @@ export function FleetSection({
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               role="alert"
-              className="text-xs sm:text-sm font-medium text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-4 py-2.5"
+              className="text-xs sm:text-sm font-medium text-amber-900 bg-amber-50 border border-amber-300/80 rounded-xl px-4 py-2.5"
             >
               {searchError}
             </motion.p>
@@ -881,7 +901,7 @@ export function FleetSection({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.985 }}
               type="submit"
-              className="w-full h-12 px-6 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 rounded-xl shadow-[0_12px_30px_-8px_rgba(232,118,26,0.65)] transition-all whitespace-nowrap cursor-pointer"
+              className="btn-amber-pill w-full h-12 px-6 inline-flex items-center justify-center gap-2 text-sm font-semibold whitespace-nowrap cursor-pointer"
             >
               <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Search Available Cars</span>
@@ -898,37 +918,37 @@ export function FleetSection({
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                className="max-w-3xl mx-auto bg-[#141418] border border-emerald-500/35 rounded-2xl p-6 sm:p-8"
+                transition={{ duration: 0.35, ease: CHOREO_EASE }}
+                className="max-w-3xl mx-auto light-bento border-emerald-500/45 rounded-3xl p-6 sm:p-8"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
                   <div className="flex items-start gap-4">
                     <CheckCircle2
-                      className="w-7 h-7 text-emerald-400 shrink-0 mt-0.5"
+                      className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
                     <div>
-                      <p className="text-xs font-medium text-emerald-400">
+                      <p className="text-xs font-semibold text-emerald-700">
                         {submittedRef.paidOnline
                           ? `Payment Verified & Booking Confirmed · ${submittedRef.referenceCode}`
                           : `Enquiry Recorded · Reference ${submittedRef.referenceCode}`}
                       </p>
-                      <h3 className="text-xl font-bold text-white mt-1">
+                      <h3 className="text-xl font-bold text-[#0B0908] mt-1">
                         {submittedRef.paidOnline
                           ? 'Your Razorpay payment is confirmed!'
                           : 'Thank you — your booking enquiry has been saved'}
                       </h3>
-                      <p className="text-sm text-zinc-300 mt-2 max-w-xl leading-relaxed">
+                      <p className="text-sm text-[#4A433E] mt-2 max-w-xl leading-relaxed">
                         {submittedRef.paidOnline ? (
                           <>
                             Paid{' '}
-                            <strong className="text-[#FACC15]">
+                            <strong className="text-[#D95B0E]">
                               {formatINR(submittedRef.totalPaidAmount ?? submittedRef.rentAmount)}
                             </strong>{' '}
-                            for <strong className="text-white">{submittedRef.vehicleLabel}</strong>{' '}
+                            for <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong>{' '}
                             ({submittedRef.packageSummary}, {submittedRef.includedKm.toLocaleString('en-IN')}{' '}
                             kms included). Rental fare{' '}
-                            <strong className="text-white">
+                            <strong className="text-[#0B0908]">
                               {formatINR(submittedRef.rentAmount)}
                             </strong>{' '}
                             + online payment fee {formatINR(submittedRef.platformFeeAmount)}.
@@ -937,9 +957,9 @@ export function FleetSection({
                           <>
                             Our team at GUNA Trichy will confirm vehicle availability and share
                             final pre-booking payment steps for the{' '}
-                            <strong className="text-white">{submittedRef.vehicleLabel}</strong> (
+                            <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong> (
                             {submittedRef.packageSummary}, rental fare{' '}
-                            <strong className="text-[#FACC15]">
+                            <strong className="text-[#D95B0E]">
                               {formatINR(submittedRef.rentAmount)}
                             </strong>{' '}
                             including {submittedRef.includedKm.toLocaleString('en-IN')} kms).
@@ -947,7 +967,7 @@ export function FleetSection({
                         )}
                       </p>
                       {submittedRef.razorpayPaymentId && (
-                        <p className="mt-2 font-mono text-xs text-emerald-300">
+                        <p className="mt-2 font-mono text-xs text-emerald-700">
                           Razorpay Payment ID: {submittedRef.razorpayPaymentId}
                         </p>
                       )}
@@ -956,7 +976,7 @@ export function FleetSection({
                   <div className="flex flex-wrap sm:flex-col gap-3 shrink-0">
                     <a
                       href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#E8761A] hover:bg-[#f0832a] rounded-xl transition-colors whitespace-nowrap"
+                      className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
                     >
                       <PhoneCall className="w-4 h-4" aria-hidden="true" />
                       <span>Call {BUSINESS_INFO.phones[0]}</span>
@@ -964,7 +984,7 @@ export function FleetSection({
                     <button
                       type="button"
                       onClick={handleResetSearch}
-                      className="px-4 py-2 text-xs font-medium text-zinc-300 bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                      className="btn-light-pill px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
                     >
                       Search Another Car
                     </button>
@@ -974,40 +994,41 @@ export function FleetSection({
             ) : !hasSearched || !committedCriteria ? (
               <motion.div
                 key="pre-search-prompt"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
                 exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                className="max-w-3xl mx-auto rounded-2xl border border-dashed border-white/15 bg-[#121216] p-8 sm:p-10 text-center"
+                transition={{ duration: 0.45, ease: CHOREO_EASE }}
+                className="max-w-3xl mx-auto light-bento rounded-3xl border border-dashed border-[#F26B1D]/40 p-8 sm:p-10 text-center"
               >
-                <div className="w-12 h-12 rounded-xl bg-[#E8761A]/15 text-[#E8761A] mx-auto flex items-center justify-center mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#FFF3E8] border border-[#F26B1D]/25 text-[#D95B0E] mx-auto flex items-center justify-center mb-4 shadow-[0_8px_20px_-10px_rgba(242,107,29,0.45)]">
                   <SlidersHorizontal className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <h3 className="text-xl sm:text-2xl font-bold text-[#0B0908] tracking-tight">
                   Matching cars, live availability &amp; photos appear once you search
                 </h3>
-                <p className="mt-2.5 text-sm sm:text-base text-zinc-400 max-w-xl mx-auto leading-relaxed">
+                <p className="mt-2.5 text-sm sm:text-base text-[#5A524C] max-w-xl mx-auto leading-relaxed">
                   Fill in your trip details above and click{' '}
-                  <strong className="text-white">Search Available Cars</strong> to view real-time
+                  <strong className="text-[#0B0908]">Search Available Cars</strong> to view real-time
                   car availability updated daily by our manager and pay securely via Razorpay.
                 </p>
 
-                <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-5 text-left">
+                <div className="mt-8 pt-6 border-t border-black/[0.08] grid grid-cols-2 sm:grid-cols-4 gap-5 text-left">
                   <div>
-                    <p className="text-xs font-semibold text-[#E8761A]">Hourly</p>
-                    <p className="mt-1 text-xs sm:text-sm text-zinc-300">Flexible · Min 4 hrs</p>
+                    <p className="text-xs font-semibold text-[#D95B0E]">Hourly</p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">Flexible · Min 4 hrs</p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#E8761A]">Daily</p>
-                    <p className="mt-1 text-xs sm:text-sm text-zinc-300">24 hours · 300 kms</p>
+                    <p className="text-xs font-semibold text-[#D95B0E]">Daily</p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">24 hours · 300 kms</p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#E8761A]">Weekly</p>
-                    <p className="mt-1 text-xs sm:text-sm text-zinc-300">7+ days · 300 kms/day</p>
+                    <p className="text-xs font-semibold text-[#D95B0E]">Weekly</p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">7+ days · 300 kms/day</p>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#E8761A]">Monthly</p>
-                    <p className="mt-1 text-xs sm:text-sm text-zinc-300">30+ days · 300 kms/day</p>
+                    <p className="text-xs font-semibold text-[#D95B0E]">Monthly</p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">30+ days · 300 kms/day</p>
                   </div>
                 </div>
               </motion.div>
@@ -1017,16 +1038,16 @@ export function FleetSection({
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                transition={{ duration: 0.4, ease: CHOREO_EASE }}
               >
                 {/* Search Summary Bar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-black/[0.08]">
                   <div>
-                    <p className="text-xs font-semibold text-[#E8761A]">
+                    <p className="text-xs font-semibold text-[#D95B0E]">
                       {matchedResults.length} Vehicle
                       {matchedResults.length === 1 ? '' : 's'} Matched
                     </p>
-                    <p className="mt-1 text-sm text-zinc-300">
+                    <p className="mt-1 text-sm text-[#4A433E]">
                       {RENT_PACKAGE_META[committedCriteria.rentPackage].label} Package ·{' '}
                       {committedCriteria.seater === 'all'
                         ? '5 & 7 Seaters'
@@ -1037,18 +1058,18 @@ export function FleetSection({
                   <button
                     type="button"
                     onClick={handleResetSearch}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 rounded-lg transition-colors whitespace-nowrap self-start sm:self-auto cursor-pointer"
+                    className="btn-light-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold whitespace-nowrap self-start sm:self-auto cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <RotateCcw className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                     <span>Clear Search</span>
                   </button>
                 </div>
 
                 {matchedResults.length === 0 ? (
-                  <div className="py-12 text-center border border-white/10 rounded-2xl bg-[#141418]">
-                    <p className="text-sm text-zinc-300">
+                  <div className="py-12 text-center light-bento rounded-3xl">
+                    <p className="text-sm text-[#5A524C]">
                       No published vehicles matched your current seater selection. Try switching to{' '}
-                      <strong className="text-white">All Seaters</strong> and searching again.
+                      <strong className="text-[#0B0908]">All Seaters</strong> and searching again.
                     </p>
                   </div>
                 ) : (
@@ -1069,31 +1090,30 @@ export function FleetSection({
                         return (
                           <motion.article
                             key={vehicle.id}
-                            initial={{ opacity: 0, y: 22 }}
-                            animate={{ opacity: 1, y: 0 }}
+                            initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                            viewport={SCROLL_VIEWPORT}
                             transition={{
-                              duration: 0.48,
+                              duration: 0.5,
                               delay: Math.min(index * 0.07, 0.35),
-                              ease: [0.16, 1, 0.3, 1],
+                              ease: CHOREO_EASE,
                             }}
                             whileHover={{ y: -4 }}
-                            className={`group flex flex-col bg-[#141418] rounded-2xl border transition-colors overflow-hidden ${
-                              isSelected
-                                ? 'border-[#E8761A] shadow-[0_18px_50px_-20px_rgba(232,118,26,0.45)]'
-                                : 'border-white/10 hover:border-[#E8761A]/50'
+                            className={`group flex flex-col rounded-3xl overflow-hidden ${
+                              isSelected ? 'light-bento-featured' : 'light-bento'
                             }`}
                           >
                             {/* Car Photo — revealed strictly after customer search */}
-                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0e0e11] border-b border-white/10">
+                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120E0B] border-b border-black/[0.06]">
                               <FleetCardImage vehicle={vehicle} />
                               <div
                                 aria-hidden="true"
-                                className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#141418] to-transparent pointer-events-none"
+                                className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent pointer-events-none"
                               />
                               <span
-                                className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg backdrop-blur-md border ${
+                                className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full backdrop-blur-md border ${
                                   availability.status === 'available'
-                                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-400/40'
+                                    ? 'bg-emerald-950/85 text-emerald-200 border-emerald-400/40'
                                     : availability.status === 'unavailable'
                                       ? 'bg-red-950/85 text-red-200 border-red-400/40'
                                       : 'bg-amber-950/85 text-amber-200 border-amber-400/40'
@@ -1107,28 +1127,28 @@ export function FleetSection({
                             <div className="p-6 flex-1 flex flex-col">
                               <div className="flex items-start justify-between gap-4">
                                 <div>
-                                  <p className="text-xs text-zinc-400 mb-1">
+                                  <p className="text-xs text-[#766D66] mb-1">
                                     {vehicle.category} · {seatingLabel}
                                   </p>
-                                  <h3 className="text-lg font-bold text-white tracking-tight">
+                                  <h3 className="text-lg font-bold text-[#0B0908] tracking-tight">
                                     {vehicle.make} {vehicle.model}
                                   </h3>
                                 </div>
                                 <div className="text-right shrink-0">
-                                  <p className="font-mono tabular-nums text-xl font-bold text-[#FACC15]">
+                                  <p className="font-mono tabular-nums text-xl font-bold text-[#D95B0E]">
                                     {formatINR(estimate.estimatedTotal)}
                                   </p>
-                                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                                  <p className="text-[11px] text-[#766D66] mt-0.5">
                                     {estimate.packageSummary}
                                   </p>
                                 </div>
                               </div>
 
-                              <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300 tabular-nums">
+                              <div className="mt-4 pt-4 border-t border-black/[0.08] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#4A433E] tabular-nums">
                                 {specDetails.map((detail, idx) => (
                                   <React.Fragment key={detail}>
                                     {idx > 0 && (
-                                      <span aria-hidden="true" className="text-zinc-600">
+                                      <span aria-hidden="true" className="text-[#C2B8B0]">
                                         ·
                                       </span>
                                     )}
@@ -1138,30 +1158,28 @@ export function FleetSection({
                               </div>
 
                               <p
-                                className={`mt-2.5 text-xs leading-relaxed ${
+                                className={`mt-2.5 text-xs leading-relaxed font-medium ${
                                   availability.canPayOnlineNow
-                                    ? 'text-emerald-300/90'
-                                    : 'text-amber-300/90'
+                                    ? 'text-emerald-700'
+                                    : 'text-amber-700'
                                 }`}
                               >
                                 {availability.detailText}
                               </p>
 
-                              <p className="mt-2.5 text-sm text-zinc-400 leading-relaxed flex-1">
+                              <p className="mt-2.5 text-sm text-[#5A524C] leading-relaxed flex-1">
                                 {vehicle.notes}
                               </p>
 
-                              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
-                                <span className="text-xs text-zinc-400 tabular-nums truncate">
+                              <div className="mt-6 pt-4 border-t border-black/[0.08] flex items-center justify-between gap-3">
+                                <span className="text-xs text-[#766D66] tabular-nums truncate">
                                   Base {formatINR(vehicle.ratePer24Hours)}/24h
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => handleChooseVehicle(vehicle.id)}
-                                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                                    isSelected
-                                      ? 'bg-[#E8761A] text-white hover:bg-[#f0832a]'
-                                      : 'bg-white text-[#0b0b0d] hover:bg-[#E8761A] hover:text-white'
+                                  className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                                    isSelected ? 'btn-amber-pill' : 'btn-light-pill'
                                   }`}
                                 >
                                   {isSelected ? (
@@ -1172,7 +1190,7 @@ export function FleetSection({
                                   ) : (
                                     <>
                                       <span>Select Car</span>
-                                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <ArrowRight className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
                                     </>
                                   )}
                                 </button>
@@ -1185,51 +1203,55 @@ export function FleetSection({
 
                     {/* Inline Selected Car Razorpay Checkout & Confirmation Bar */}
                     {selectedMatch && selectedFeeBreakdown && (
-                      <div
+                      <motion.div
                         ref={confirmBarRef}
-                        className="mt-8 bg-[#16161b] border border-[#E8761A]/40 rounded-2xl p-6 sm:p-7 space-y-5 shadow-[0_20px_50px_-24px_rgba(232,118,26,0.35)]"
+                        initial={{ opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={SCROLL_VIEWPORT}
+                        transition={{ duration: 0.45, ease: CHOREO_EASE }}
+                        className="mt-8 light-bento-featured rounded-3xl p-6 sm:p-8 space-y-5"
                       >
                         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                           {/* Left: Selected Vehicle + Transparent Customer-Borne Fee Breakdown */}
                           <div className="space-y-3 flex-1">
                             <div>
-                              <p className="text-xs font-semibold text-[#E8761A]">
+                              <p className="text-xs font-semibold text-[#D95B0E]">
                                 Full-Trip Booking Breakdown · 100% Rent Credited to GUNA Self Drive
                               </p>
-                              <h3 className="text-xl font-bold text-white mt-0.5">
+                              <h3 className="text-xl font-bold text-[#0B0908] mt-0.5">
                                 {selectedMatch.vehicle.make} {selectedMatch.vehicle.model}{' '}
-                                <span className="text-sm font-medium text-zinc-400">
+                                <span className="text-sm font-medium text-[#766D66]">
                                   ({selectedMatch.estimate.packageSummary})
                                 </span>
                               </h3>
-                              <p className="text-xs text-zinc-400 tabular-nums mt-1">
+                              <p className="text-xs text-[#5A524C] tabular-nums mt-1">
                                 Includes {selectedMatch.estimate.includedKm.toLocaleString('en-IN')}{' '}
                                 kms · After 300 kms: ₹{selectedMatch.vehicle.excessKmRate}/km ·
                                 FASTag settled on return
                               </p>
                             </div>
 
-                            <div className="bg-[#0e0e12] border border-white/10 rounded-xl p-4 max-w-md space-y-2 text-xs sm:text-sm tabular-nums">
-                              <div className="flex items-center justify-between text-zinc-300">
+                            <div className="bg-[#FAF8F5] border border-black/[0.08] rounded-2xl p-4 max-w-md space-y-2 text-xs sm:text-sm tabular-nums">
+                              <div className="flex items-center justify-between text-[#4A433E]">
                                 <span>Rental Package Fare (Manager Account)</span>
-                                <span className="font-mono font-semibold text-white">
+                                <span className="font-mono font-semibold text-[#0B0908]">
                                   {formatINR(selectedFeeBreakdown.rentAmount)}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-zinc-400">
+                              <div className="flex items-center justify-between text-[#5A524C]">
                                 <span>
                                   Online Payment &amp; Platform Fee (
                                   {selectedFeeBreakdown.platformFeePercent}% incl. GST)
                                 </span>
-                                <span className="font-mono text-zinc-200">
+                                <span className="font-mono text-[#1C1714]">
                                   + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
                                 </span>
                               </div>
-                              <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                                <span className="font-semibold text-white">
+                              <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                                <span className="font-semibold text-[#0B0908]">
                                   Total Payable Online (UPI / Cards / NetBanking)
                                 </span>
-                                <span className="font-mono text-lg sm:text-xl font-bold text-[#FACC15]">
+                                <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
                                   {formatINR(selectedFeeBreakdown.totalPayable)}
                                 </span>
                               </div>
@@ -1239,8 +1261,8 @@ export function FleetSection({
                           {/* Right: Razorpay Pay CTA + Free Enquiry Option */}
                           <div className="flex flex-col items-stretch sm:items-end justify-center gap-3 lg:w-80 shrink-0">
                             {!selectedMatch.availability.canPayOnlineNow && (
-                              <div className="w-full flex items-start gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3.5 py-2.5">
-                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                              <div className="w-full flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-300/80 rounded-2xl px-3.5 py-2.5">
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
                                 <span>{selectedMatch.availability.detailText}</span>
                               </div>
                             )}
@@ -1248,7 +1270,7 @@ export function FleetSection({
                             {bookingError && (
                               <p
                                 role="alert"
-                                className="w-full text-xs font-medium text-amber-300 bg-amber-500/10 border border-amber-400/25 rounded-lg px-3 py-2"
+                                className="w-full text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300/80 rounded-xl px-3 py-2"
                               >
                                 {bookingError}
                               </p>
@@ -1261,7 +1283,7 @@ export function FleetSection({
                                 type="button"
                                 disabled={payingOnline || submitting}
                                 onClick={() => void handlePayWithRazorpay(selectedMatch.vehicle)}
-                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-50 rounded-xl shadow-[0_12px_28px_-8px_rgba(232,118,26,0.65)] transition-all whitespace-nowrap cursor-pointer"
+                                className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
                               >
                                 {payingOnline ? (
                                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1281,7 +1303,7 @@ export function FleetSection({
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                                className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-50 rounded-xl shadow-[0_12px_28px_-8px_rgba(232,118,26,0.65)] transition-all whitespace-nowrap cursor-pointer"
+                                className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
                               >
                                 <Send className="w-4 h-4" aria-hidden="true" />
                                 <span>
@@ -1297,7 +1319,7 @@ export function FleetSection({
                                 type="button"
                                 disabled={submitting || payingOnline}
                                 onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                                className="w-full py-2 px-4 text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 rounded-xl transition-colors cursor-pointer"
+                                className="btn-light-pill w-full py-2.5 px-4 text-xs font-medium cursor-pointer"
                               >
                                 {submitting
                                   ? 'Saving Enquiry...'
@@ -1305,8 +1327,8 @@ export function FleetSection({
                               </button>
                             )}
 
-                            <p className="w-full flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-zinc-400">
-                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                            <p className="w-full flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                               <span>
                                 {paymentConfig.configured
                                   ? `Razorpay ${paymentConfig.mode === 'test' ? 'Test Mode' : 'Secured'} · UPI, Cards & NetBanking`
@@ -1315,7 +1337,7 @@ export function FleetSection({
                             </p>
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     )}
                   </>
                 )}

@@ -235,6 +235,10 @@ app.use(
     },
   }),
 );
+// Never fall through missing upload paths into the frontend/Vite SPA middleware (avoids 502 proxy loops)
+app.use('/assets/uploads', (_req: Request, res: Response) => {
+  res.status(404).end();
+});
 
 // Authenticated Admin Car Photo Upload (mounted before global 64kb JSON parser)
 app.post(
@@ -869,6 +873,32 @@ const CANONICAL_MODEL_ORDER = [
   'bolero',
 ];
 
+function getStudioFallbackForPublicVehicle(category: string, model: string): string {
+  const modelLower = model.toLowerCase();
+  if (modelLower.includes('dzire') || category === 'Sedan') {
+    return '/src/assets/images/premium_sedan_1797002701922.jpg';
+  }
+  if (modelLower.includes('baleno') || category === 'Hatchback') {
+    return '/src/assets/images/premium_hatchback_1797002702452.jpg';
+  }
+  if (modelLower.includes('bolero') || category === '7-Seater SUV') {
+    return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
+  }
+  if (modelLower.includes('ertiga') || modelLower.includes('triber') || category === '7-Seater MPV') {
+    return '/src/assets/images/premium_family_mpv_1797002704214.jpg';
+  }
+  return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
+}
+
+function isMissingLocalUpload(url: string): boolean {
+  if (!url.startsWith('/assets/uploads/')) return false;
+  const filename = path.basename(url);
+  if (!filename || filename.includes('..')) return true;
+  const resolved = path.resolve(uploadsDir, filename);
+  if (!resolved.startsWith(uploadsDir + path.sep)) return true;
+  return !fs.existsSync(resolved);
+}
+
 // --- Public Live Fleet & Enquiry Routes (Server REST -> Firestore, immune to browser WebChannel stalls) ---
 app.get('/api/vehicles', async (_req: Request, res: Response) => {
   try {
@@ -877,7 +907,23 @@ app.get('/api/vehicles', async (_req: Request, res: Response) => {
       const idx = CANONICAL_MODEL_ORDER.findIndex((name) => model.toLowerCase().includes(name));
       return idx === -1 ? 99 : idx;
     };
-    const sorted = [...liveVehicles].sort((a, b) => {
+    const normalized = liveVehicles.map((v) => {
+      const validPhotos = (v.photos || []).filter((p) => !isMissingLocalUpload(p.url));
+      const fallbackUrl = getStudioFallbackForPublicVehicle(v.category, v.model);
+      const primaryPhotoUrl =
+        v.primaryPhotoUrl && !isMissingLocalUpload(v.primaryPhotoUrl)
+          ? v.primaryPhotoUrl
+          : validPhotos.find((p) => p.isPrimary)?.url || validPhotos[0]?.url || fallbackUrl;
+      return {
+        ...v,
+        primaryPhotoUrl,
+        photos:
+          validPhotos.length > 0
+            ? validPhotos
+            : [{ url: primaryPhotoUrl, category: 'exterior' as const, isPrimary: true }],
+      };
+    });
+    const sorted = [...normalized].sort((a, b) => {
       const diff = orderIndex(a.model) - orderIndex(b.model);
       return diff !== 0 ? diff : a.ratePer24Hours - b.ratePer24Hours;
     });

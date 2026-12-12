@@ -1,11 +1,13 @@
 import React from 'react';
 import type { VehicleCategory } from '../types/rental';
 
+export const OFFICIAL_GUNA_LOGO_SRC = '/assets/aistudio/image_e3e7971f.png';
+
 /**
- * Faithful vector recreation of the official GUNA Rent A Car logo:
- * - Iconic white sports-car silhouette with rear ducktail spoiler, roofline arch,
- *   side mirror flick, and aerodynamic hood swoosh arching directly above the wordmark
- * - Wide, bold signature orange (#E8761A) "GUNA" lettering directly underneath
+ * Official GUNA Rent A Car brand mark:
+ * - White sports-car roofline silhouette above bold burnt-orange "GUNA" typography
+ * - Uses `mix-blend-lighten` on dark obsidian surfaces so the black background melts away cleanly
+ * - Automatically wraps inside a crisp compact dark pill when displayed on light (#FAFAFA) surfaces
  */
 export function GunaLogoMark({
   inverted = true,
@@ -14,56 +16,30 @@ export function GunaLogoMark({
   inverted?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const dimensions =
-    size === 'lg'
-      ? { width: 146, height: 54 }
-      : size === 'sm'
-        ? { width: 96, height: 36 }
-        : { width: 118, height: 44 };
+  const heightClass =
+    size === 'lg' ? 'h-12 sm:h-14' : size === 'sm' ? 'h-8' : 'h-10 sm:h-11';
 
-  const carFill = inverted ? '#FFFFFF' : '#141414';
+  if (!inverted) {
+    return (
+      <span className="inline-flex items-center whitespace-nowrap shrink-0 select-none rounded-full bg-[#050403] px-3 py-1 border border-black/10 shadow-[0_4px_14px_-6px_rgba(5,4,3,0.45)]">
+        <img
+          src={OFFICIAL_GUNA_LOGO_SRC}
+          alt="GUNA Rent A Car"
+          decoding="async"
+          className={`${size === 'sm' ? 'h-6' : 'h-7 sm:h-8'} w-auto object-contain mix-blend-lighten block`}
+        />
+      </span>
+    );
+  }
 
   return (
     <span className="inline-flex items-center whitespace-nowrap shrink-0 select-none">
-      <svg
-        width={dimensions.width}
-        height={dimensions.height}
-        viewBox="0 0 220 82"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        role="img"
-        aria-label="GUNA Rent A Car"
-        className="shrink-0"
-      >
-        {/* Official GUNA sports-car coupe silhouette arching over the wordmark */}
-        <path
-          d="M12 48 C9 39 11 30 19 25 L16 17 L34 16 C56 12 78 5 104 5 C124 5 140 12 152 21 C172 21 196 24 214 35 C195 29 172 26 146 27 C132 27 118 29 102 31 C116 26 130 24 143 24 C132 15 117 11 101 11 C79 11 58 17 44 25 L66 30 C46 29 30 30 22 36 C16 40 14 44 12 48 Z"
-          fill={carFill}
-        />
-        {/* Side mirror flick */}
-        <path
-          d="M124 22 C128 19 134 19 137 22 C134 25 128 25 124 22 Z"
-          fill={carFill}
-        />
-        {/* Rear highlight accent under ducktail */}
-        <path
-          d="M19 30 C26 26 36 25 48 26 C35 28 26 31 19 36 Z"
-          fill={carFill}
-          opacity="0.9"
-        />
-
-        {/* Wide bold signature GUNA wordmark in exact brand orange (#E8761A) */}
-        <g fill="#E8761A">
-          {/* G */}
-          <path d="M40 36 C25 36 16 43 16 54 C16 65 25 72 42 72 C53 72 62 70 67 66 V51 H40 V58 H54 V62 C51 64 47 64 42 64 C33 64 29 60 29 54 C29 48 34 44 43 44 H65 V36 H40 Z" />
-          {/* U */}
-          <path d="M73 36 H87 V57 C87 62 91 64 98 64 C105 64 109 62 109 57 V36 H123 V57 C123 67 114 72 98 72 C82 72 73 67 73 57 V36 Z" />
-          {/* N */}
-          <path d="M130 36 H144 L164 56 V36 H177 V72 H164 L143 52 V72 H130 V36 Z" />
-          {/* A */}
-          <path d="M188 36 H204 L218 72 H203 L200 64 H187 L184 72 H172 L188 36 Z M190 56 H198 L194 45 L190 56 Z" />
-        </g>
-      </svg>
+      <img
+        src={OFFICIAL_GUNA_LOGO_SRC}
+        alt="GUNA Rent A Car"
+        decoding="async"
+        className={`${heightClass} w-auto object-contain mix-blend-lighten block`}
+      />
     </span>
   );
 }

@@ -89,6 +89,7 @@ import {
   formatFriendlyDateTime,
   formatINR,
   generateSafeDocId,
+  getFallbackStudioPhotoForVehicle,
   isSafePhotoUrl,
   sanitizeText,
 } from '../utils/rental';
@@ -236,6 +237,7 @@ export function AdminDashboard({
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
   const [isDragOverPhotos, setIsDragOverPhotos] = useState(false);
+  const [brokenPhotoUrls, setBrokenPhotoUrls] = useState<Record<string, boolean>>({});
   const [savingVehicle, setSavingVehicle] = useState(false);
   const [seedingFleet, setSeedingFleet] = useState(false);
   const [confirmDeleteVehicleId, setConfirmDeleteVehicleId] = useState<string | null>(null);
@@ -966,6 +968,21 @@ export function AdminDashboard({
     });
   }
 
+  function handleRemoveBrokenPhotos() {
+    setFormState((prev) => {
+      const next = prev.photos.filter(
+        (p) => !brokenPhotoUrls[p.url] && !p.url.startsWith('/assets/uploads/'),
+      );
+      if (next.length > 0 && !next.some((p) => p.isPrimary)) {
+        next[0] = { ...next[0], isPrimary: true };
+      }
+      return { ...prev, photos: next };
+    });
+    setFeedbackMessage(
+      'Removed expired local upload links. Upload fresh car photos below (saved permanently to Cloudinary CDN) and click "Save Changes".',
+    );
+  }
+
   function handleAddPhoto(urlInput: string, category: PhotoCategory) {
     const trimmed = urlInput.trim();
     if (!trimmed) return;
@@ -1286,88 +1303,44 @@ export function AdminDashboard({
     };
   }, [vehicles, enquiries]);
 
-  // Private Centered Glassy Admin Login & 2FA Gate (GUNA Logo Colors: Obsidian Black, Orange #E8761A, Yellow #FACC15, White)
+  // Private Centered Obsidian & Warm Amber Admin Login & 2FA Gate
   if (!authReady || checkingRole || !user || !isAdminUser || !is2FAVerified) {
     return (
-      <div className="min-h-screen bg-[#0b0b0c] text-white relative overflow-hidden flex items-center justify-center px-4 py-12">
-        {/* Sweeping glossy diagonal ribbons in GUNA logo colors */}
-        <svg
+      <div className="min-h-screen bg-[#050403] text-[#FAF7F2] relative overflow-hidden flex items-center justify-center px-4 py-12">
+        {/* Warm ambient burnt-orange horizon & spotlight glows */}
+        <div
           aria-hidden="true"
-          viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMid slice"
-          className="pointer-events-none absolute inset-0 w-full h-full opacity-90"
-        >
-          <defs>
-            <linearGradient id="gunaRibbonOrange" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#E8761A" stopOpacity="0.42" />
-              <stop offset="48%" stopColor="#FACC15" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#1a1a1a" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="gunaRibbonDark" x1="100%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" />
-              <stop offset="45%" stopColor="#E8761A" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#0b0b0c" stopOpacity="0" />
-            </linearGradient>
-            <radialGradient id="gunaGlowCenter" cx="62%" cy="35%" r="52%">
-              <stop offset="0%" stopColor="#E8761A" stopOpacity="0.26" />
-              <stop offset="55%" stopColor="#E8761A" stopOpacity="0.06" />
-              <stop offset="100%" stopColor="#0b0b0c" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="1440" height="900" fill="url(#gunaGlowCenter)" />
-          <path
-            d="M-120,260 C260,110 640,420 1560,80 L1560,210 C680,530 280,250 -120,410 Z"
-            fill="url(#gunaRibbonOrange)"
-          />
-          <path
-            d="M-160,640 C360,360 880,680 1580,340 L1580,470 C880,820 350,510 -160,770 Z"
-            fill="url(#gunaRibbonDark)"
-          />
-          <path
-            d="M120,-80 C560,210 920,110 1520,540 L1520,610 C890,190 520,290 60,-80 Z"
-            fill="url(#gunaRibbonDark)"
-            opacity="0.65"
-          />
-        </svg>
+          className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[min(920px,95vw)] h-[360px] rounded-full opacity-75"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(255,138,43,0.34) 0%, rgba(201,72,8,0.12) 48%, rgba(5,4,3,0) 75%)',
+            filter: 'blur(36px)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-36 left-1/2 -translate-x-1/2 w-[min(1100px,105vw)] h-[320px] rounded-full opacity-80"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(242,107,29,0.42) 0%, rgba(160,54,8,0.16) 50%, rgba(5,4,3,0) 76%)',
+            filter: 'blur(40px)',
+          }}
+        />
 
-        {/* Centered Chamfered Glassy Login Card */}
+        {/* Centered Obsidian Featured Login Card */}
         <motion.div
           initial={{ opacity: 0, y: 18, scale: 0.985 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-10 w-full max-w-[440px]"
         >
-          {/* Decorative chamfered corner glass brackets matching Glassy Login Form v3 */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-2.5 -left-2.5 w-16 h-16 rounded-tl-2xl border-t border-l border-white/25 bg-gradient-to-br from-white/10 via-[#E8761A]/15 to-transparent"
-            style={{ clipPath: 'polygon(0 0, 100% 0, 0 100%)' }}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-2.5 -right-2.5 w-16 h-16 rounded-br-2xl border-b border-r border-[#E8761A]/45 bg-gradient-to-tl from-[#E8761A]/20 via-white/5 to-transparent"
-            style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
-          />
-
-          <div
-            className="relative rounded-2xl p-8 sm:p-9 bg-[#151517]/75 backdrop-blur-2xl border border-white/15 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.9)] overflow-hidden"
-          >
-            {/* Subtle interior specular orange sheen */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-20 w-60 h-60 rounded-full bg-[#E8761A]/18 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
-            />
-
+          <div className="relative obsidian-bento-featured rounded-3xl p-8 sm:p-9 overflow-hidden">
             {!authReady || checkingRole ? (
               <div className="relative py-12 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#E8761A]/15 border border-[#E8761A]/30 text-[#E8761A] flex items-center justify-center mx-auto">
+                <div className="w-12 h-12 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mx-auto">
                   <RefreshCw className="w-5 h-5 animate-spin" aria-hidden="true" />
                 </div>
-                <p className="text-sm font-medium text-white/80">
+                <p className="text-sm font-medium text-[#D6CBC0]">
                   Verifying administrator session...
                 </p>
               </div>
@@ -1377,10 +1350,10 @@ export function AdminDashboard({
                   <GunaLogoMark inverted />
                 </div>
 
-                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
-                  Reset <span className="text-[#E8761A]">Password</span>
+                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#FAF7F2]">
+                  Reset <span className="text-[#FF8A2B]">Password</span>
                 </h1>
-                <p className="mt-1.5 text-xs sm:text-sm text-white/55 leading-relaxed">
+                <p className="mt-1.5 text-xs sm:text-sm text-[#A89E96] leading-relaxed">
                   {resetView === 'request'
                     ? 'Enter your authorized admin Gmail to receive a 6-digit verification code via Gmail SMTP.'
                     : resetView === 'verify-otp'
@@ -1393,14 +1366,14 @@ export function AdminDashboard({
                 {resetError && (
                   <div
                     role="alert"
-                    className="mt-5 rounded-xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200 leading-relaxed"
+                    className="mt-5 rounded-2xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200 leading-relaxed"
                   >
                     {resetError}
                   </div>
                 )}
 
                 {resetNotice && (
-                  <div className="mt-5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-100 leading-relaxed">
+                  <div className="mt-5 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-100 leading-relaxed">
                     {resetNotice}
                   </div>
                 )}
@@ -1410,13 +1383,13 @@ export function AdminDashboard({
                     <div>
                       <label
                         htmlFor="reset-admin-email"
-                        className="block text-xs font-medium text-white/75 mb-1.5"
+                        className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                       >
                         Admin Gmail Address
                       </label>
                       <div className="relative">
                         <Mail
-                          className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                          className="w-4 h-4 text-[#8F857D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                           aria-hidden="true"
                         />
                         <input
@@ -1426,7 +1399,7 @@ export function AdminDashboard({
                           value={resetEmail}
                           onChange={(e) => setResetEmail(e.target.value)}
                           placeholder="Enter your email"
-                          className="w-full h-11 pl-10 pr-3.5 text-sm text-white placeholder:text-white/30 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A] focus:bg-white/[0.09] transition-colors"
+                          className="obsidian-input w-full h-11 pl-10 pr-3.5 text-sm rounded-xl"
                         />
                       </div>
                     </div>
@@ -1436,7 +1409,7 @@ export function AdminDashboard({
                       whileTap={{ scale: 0.99 }}
                       type="submit"
                       disabled={resetBusy}
-                      className="w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-60 rounded-xl shadow-[0_10px_28px_-6px_rgba(232,118,26,0.65)] transition-all cursor-pointer"
+                      className="btn-amber-pill w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 cursor-pointer"
                     >
                       <span>{resetBusy ? 'Sending Code...' : 'Send Reset Code'}</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1449,7 +1422,7 @@ export function AdminDashboard({
                     <div>
                       <label
                         htmlFor="reset-gmail-otp"
-                        className="block text-xs font-medium text-white/75 mb-1.5"
+                        className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                       >
                         6-Digit Gmail Verification Code
                       </label>
@@ -1466,7 +1439,7 @@ export function AdminDashboard({
                           setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                         }
                         placeholder="000000"
-                        className="w-full h-12 px-4 text-center text-lg font-mono tracking-[0.35em] text-white placeholder:text-white/25 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A] focus:bg-white/[0.09] transition-colors"
+                        className="obsidian-input w-full h-12 px-4 text-center text-lg font-mono tracking-[0.35em] rounded-xl"
                       />
                     </div>
 
@@ -1475,7 +1448,7 @@ export function AdminDashboard({
                       whileTap={{ scale: 0.99 }}
                       type="submit"
                       disabled={resetBusy || resetOtp.length !== 6}
-                      className="w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-50 rounded-xl shadow-[0_10px_28px_-6px_rgba(232,118,26,0.65)] transition-all cursor-pointer"
+                      className="btn-amber-pill w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-50 cursor-pointer"
                     >
                       <span>{resetBusy ? 'Verifying...' : 'Verify Gmail Code'}</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1489,7 +1462,7 @@ export function AdminDashboard({
                         setResetNotice(null);
                         setResetView('request');
                       }}
-                      className="w-full text-xs text-[#FACC15] hover:underline font-medium cursor-pointer"
+                      className="w-full text-xs text-[#FFB86C] hover:underline font-medium cursor-pointer"
                     >
                       Didn&apos;t receive a code? Send again
                     </button>
@@ -1501,7 +1474,7 @@ export function AdminDashboard({
                     <div>
                       <label
                         htmlFor="reset-new-password"
-                        className="block text-xs font-medium text-white/75 mb-1.5"
+                        className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                       >
                         New Password
                       </label>
@@ -1513,13 +1486,13 @@ export function AdminDashboard({
                         value={resetNewPassword}
                         onChange={(e) => setResetNewPassword(e.target.value)}
                         placeholder="Minimum 8 characters"
-                        className="w-full h-11 px-3.5 text-sm text-white placeholder:text-white/30 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                        className="obsidian-input w-full h-11 px-3.5 text-sm rounded-xl"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="reset-confirm-password"
-                        className="block text-xs font-medium text-white/75 mb-1.5"
+                        className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                       >
                         Confirm New Password
                       </label>
@@ -1531,7 +1504,7 @@ export function AdminDashboard({
                         value={resetConfirmPassword}
                         onChange={(e) => setResetConfirmPassword(e.target.value)}
                         placeholder="Re-enter new password"
-                        className="w-full h-11 px-3.5 text-sm text-white placeholder:text-white/30 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                        className="obsidian-input w-full h-11 px-3.5 text-sm rounded-xl"
                       />
                     </div>
                     <motion.button
@@ -1539,7 +1512,7 @@ export function AdminDashboard({
                       whileTap={{ scale: 0.99 }}
                       type="submit"
                       disabled={resetBusy}
-                      className="w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-50 rounded-xl shadow-[0_10px_28px_-6px_rgba(232,118,26,0.65)] transition-all cursor-pointer"
+                      className="btn-amber-pill w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-50 cursor-pointer"
                     >
                       <span>{resetBusy ? 'Updating...' : 'Update Password'}</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1556,7 +1529,7 @@ export function AdminDashboard({
                         setResetNotice(null);
                         setResetView('login');
                       }}
-                      className="w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 rounded-xl transition-all cursor-pointer"
+                      className="btn-amber-pill w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold cursor-pointer"
                     >
                       <span>Return to Admin Login</span>
                       <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1572,7 +1545,7 @@ export function AdminDashboard({
                       setResetNotice(null);
                       setResetView('login');
                     }}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-white/50 hover:text-[#FACC15] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A89E96] hover:text-[#FFB86C] transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Back to Admin Login</span>
@@ -1585,17 +1558,17 @@ export function AdminDashboard({
                   <GunaLogoMark inverted />
                 </div>
 
-                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
-                  Admin <span className="text-[#E8761A]">Login</span>
+                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#FAF7F2]">
+                  Admin <span className="text-[#FF8A2B]">Login</span>
                 </h1>
-                <p className="mt-1.5 text-xs sm:text-sm text-white/55">
+                <p className="mt-1.5 text-xs sm:text-sm text-[#A89E96]">
                   Sign in to access your private workspace
                 </p>
 
                 {authError && (
                   <div
                     role="alert"
-                    className="mt-5 rounded-xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200"
+                    className="mt-5 rounded-2xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200"
                   >
                     {authError}
                   </div>
@@ -1605,13 +1578,13 @@ export function AdminDashboard({
                   <div>
                     <label
                       htmlFor="admin-login-email"
-                      className="block text-xs font-medium text-white/75 mb-1.5"
+                      className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                     >
                       Email Address
                     </label>
                     <div className="relative">
                       <Mail
-                        className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[#8F857D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                         aria-hidden="true"
                       />
                       <input
@@ -1622,7 +1595,7 @@ export function AdminDashboard({
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
                         placeholder="Enter your email"
-                        className="w-full h-11 pl-10 pr-3.5 text-sm text-white placeholder:text-white/30 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A] focus:bg-white/[0.09] transition-colors"
+                        className="obsidian-input w-full h-11 pl-10 pr-3.5 text-sm rounded-xl"
                       />
                     </div>
                   </div>
@@ -1631,7 +1604,7 @@ export function AdminDashboard({
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <label
                         htmlFor="admin-login-password"
-                        className="block text-xs font-medium text-white/75"
+                        className="block text-xs font-medium text-[#E7DED4]"
                       >
                         Password
                       </label>
@@ -1643,14 +1616,14 @@ export function AdminDashboard({
                           setResetNotice(null);
                           setResetView('request');
                         }}
-                        className="text-xs font-medium text-[#E8761A] hover:text-[#FACC15] transition-colors cursor-pointer"
+                        className="text-xs font-medium text-[#FF8A2B] hover:text-[#FFB86C] transition-colors cursor-pointer"
                       >
                         Forgot password?
                       </button>
                     </div>
                     <div className="relative">
                       <Lock
-                        className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        className="w-4 h-4 text-[#8F857D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                         aria-hidden="true"
                       />
                       <input
@@ -1661,13 +1634,13 @@ export function AdminDashboard({
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full h-11 pl-10 pr-10 text-sm text-white placeholder:text-white/30 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A] focus:bg-white/[0.09] transition-colors"
+                        className="obsidian-input w-full h-11 pl-10 pr-10 text-sm rounded-xl"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white/85 transition-colors cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8F857D] hover:text-[#FAF7F2] transition-colors cursor-pointer"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -1683,7 +1656,7 @@ export function AdminDashboard({
                     whileTap={{ scale: 0.99 }}
                     type="submit"
                     disabled={signingIn}
-                    className="mt-2 w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-60 rounded-xl shadow-[0_10px_28px_-6px_rgba(232,118,26,0.65)] transition-all cursor-pointer"
+                    className="btn-amber-pill mt-2 w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 cursor-pointer"
                   >
                     <span>{signingIn ? 'Signing In...' : 'Sign In'}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1693,7 +1666,7 @@ export function AdminDashboard({
                 {/* Divider */}
                 <div className="my-5 flex items-center gap-3">
                   <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                  <span className="text-[11px] font-medium uppercase tracking-widest text-white/40">
+                  <span className="text-[11px] font-medium uppercase tracking-widest text-[#8F857D]">
                     Or sign in with
                   </span>
                   <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
@@ -1706,7 +1679,7 @@ export function AdminDashboard({
                   type="button"
                   disabled={signingIn}
                   onClick={() => void handleGoogleSignIn()}
-                  className="w-full h-11 inline-flex items-center justify-center gap-2.5 text-sm font-medium text-white bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 hover:border-[#E8761A]/50 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+                  className="btn-obsidian-pill w-full h-11 inline-flex items-center justify-center gap-2.5 text-sm font-medium disabled:opacity-60 cursor-pointer"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -1733,7 +1706,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={onBackToHome}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-white/50 hover:text-[#FACC15] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A89E96] hover:text-[#FFB86C] transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Back to Website</span>
@@ -1742,26 +1715,26 @@ export function AdminDashboard({
               </div>
             ) : !isAdminUser ? (
               <div className="relative text-center">
-                <div className="w-12 h-12 rounded-xl bg-red-500/15 border border-red-400/30 text-red-400 flex items-center justify-center mx-auto mb-5">
+                <div className="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-400/30 text-red-400 flex items-center justify-center mx-auto mb-5">
                   <ShieldAlert className="w-6 h-6" aria-hidden="true" />
                 </div>
-                <h1 className="text-2xl font-bold text-white tracking-tight">Access Denied</h1>
-                <p className="mt-2 text-sm text-white/60 leading-relaxed">
-                  Signed in as <strong className="text-white">{user.email}</strong>. This account
+                <h1 className="text-2xl font-bold text-[#FAF7F2] tracking-tight">Access Denied</h1>
+                <p className="mt-2 text-sm text-[#A89E96] leading-relaxed">
+                  Signed in as <strong className="text-[#FAF7F2]">{user.email}</strong>. This account
                   is not authorized for admin access.
                 </p>
                 <div className="mt-6 flex flex-col sm:flex-row gap-3">
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="flex-1 h-11 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                    className="btn-amber-pill flex-1 h-11 text-sm font-semibold whitespace-nowrap cursor-pointer"
                   >
                     Switch Account
                   </button>
                   <button
                     type="button"
                     onClick={onBackToHome}
-                    className="flex-1 h-11 text-sm font-medium text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                    className="btn-obsidian-pill flex-1 h-11 text-sm font-medium whitespace-nowrap cursor-pointer"
                   >
                     Back to Website
                   </button>
@@ -1773,10 +1746,10 @@ export function AdminDashboard({
                   <GunaLogoMark inverted />
                 </div>
 
-                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
-                  Two-Factor <span className="text-[#E8761A]">Verification</span>
+                <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#FAF7F2]">
+                  Two-Factor <span className="text-[#FF8A2B]">Verification</span>
                 </h1>
-                <p className="mt-1.5 text-xs sm:text-sm text-white/60 leading-relaxed">
+                <p className="mt-1.5 text-xs sm:text-sm text-[#A89E96] leading-relaxed">
                   {useBackupMode
                     ? 'Enter one of your single-use backup recovery codes (XXXX-XXXX).'
                     : 'Enter the 6-digit code from your authenticator app to unlock the admin console.'}
@@ -1785,7 +1758,7 @@ export function AdminDashboard({
                 {totpError && (
                   <div
                     role="alert"
-                    className="mt-5 rounded-xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200"
+                    className="mt-5 rounded-2xl bg-red-500/15 border border-red-400/30 px-3.5 py-2.5 text-xs text-red-200"
                   >
                     {totpError}
                   </div>
@@ -1795,7 +1768,7 @@ export function AdminDashboard({
                   <div>
                     <label
                       htmlFor="admin-2fa-code"
-                      className="block text-xs font-medium text-white/75 mb-1.5"
+                      className="block text-xs font-medium text-[#E7DED4] mb-1.5"
                     >
                       {useBackupMode ? 'Backup Recovery Code' : '6-Digit Authenticator Code'}
                     </label>
@@ -1816,7 +1789,7 @@ export function AdminDashboard({
                         )
                       }
                       placeholder={useBackupMode ? 'XXXX-XXXX' : '000000'}
-                      className="w-full h-12 px-4 text-center text-lg font-mono tracking-[0.35em] text-white placeholder:text-white/25 bg-white/[0.06] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A] focus:bg-white/[0.09] transition-colors"
+                      className="obsidian-input w-full h-12 px-4 text-center text-lg font-mono tracking-[0.35em] rounded-xl"
                     />
                   </div>
 
@@ -1825,14 +1798,14 @@ export function AdminDashboard({
                     whileTap={{ scale: 0.99 }}
                     type="submit"
                     disabled={verifying2FA || (!useBackupMode && totpInput.length !== 6)}
-                    className="w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-gradient-to-r from-[#d9620b] via-[#E8761A] to-[#f3932e] hover:brightness-110 disabled:opacity-50 rounded-xl shadow-[0_10px_28px_-6px_rgba(232,118,26,0.65)] transition-all cursor-pointer"
+                    className="btn-amber-pill w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     <span>{verifying2FA ? 'Verifying...' : 'Verify & Continue'}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </motion.button>
                 </form>
 
-                <div className="mt-5 flex items-center justify-between gap-3 pt-4 border-t border-white/10 text-xs">
+                <div className="mt-5 flex items-center justify-between gap-3 pt-4 border-t border-white/[0.08] text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -1840,7 +1813,7 @@ export function AdminDashboard({
                       setTotpInput('');
                       setTotpError(null);
                     }}
-                    className="text-[#FACC15] hover:underline font-medium cursor-pointer"
+                    className="text-[#FFB86C] hover:underline font-medium cursor-pointer"
                   >
                     {useBackupMode ? 'Use 6-digit authenticator code' : 'Use a backup code'}
                   </button>
@@ -1848,7 +1821,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="text-white/55 hover:text-white transition-colors cursor-pointer"
+                    className="text-[#A89E96] hover:text-[#FAF7F2] transition-colors cursor-pointer"
                   >
                     Sign Out
                   </button>
@@ -1863,15 +1836,15 @@ export function AdminDashboard({
 
   // Authenticated Private Admin Workspace
   return (
-    <div className="min-h-screen bg-[#121212] text-white relative">
-      {/* Subtle top ambient glow */}
+    <div className="min-h-screen bg-[#050403] text-[#FAF7F2] relative">
+      {/* Subtle top ambient amber glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed top-0 left-1/4 w-[520px] h-[260px] rounded-full bg-[#E8761A]/10 blur-[130px]"
+        className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[min(920px,95vw)] h-[280px] rounded-full bg-[#F26B1D]/14 blur-[130px]"
       />
 
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#1a1a1a]/90 backdrop-blur-md border-b border-white/10">
+      <header className="sticky top-0 z-30 bg-[#080604]/92 backdrop-blur-md border-b border-[#FF8A2B]/15">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-4 min-w-0">
             <button
@@ -1883,7 +1856,7 @@ export function AdminDashboard({
               <GunaLogoMark inverted />
             </button>
             <span className="hidden sm:inline-block h-5 w-px bg-white/15" aria-hidden="true" />
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#E8761A] truncate">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF8A2B] truncate">
               <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Private Admin Console</span>
             </span>
@@ -1893,17 +1866,17 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={onBackToHome}
-              className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white/75 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="btn-obsidian-pill hidden md:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
               <span>Public Website</span>
             </button>
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="btn-obsidian-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+              <LogOut className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
               <span>Sign Out</span>
             </button>
           </div>
@@ -1914,22 +1887,23 @@ export function AdminDashboard({
         {/* Workspace Header & Tab Switcher */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
           <div>
-            <p className="text-xs font-medium text-white/55">
-              Verified Admin: <span className="text-white/90">{user.email}</span>
+            <p className="text-xs font-medium text-[#8F857D]">
+              Verified Admin: <span className="text-[#E7DED4]">{user.email}</span>
             </p>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-1">
-              Car Fleet &amp; Enquiries Control Center
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#FAF7F2] tracking-tight mt-1">
+              Car Fleet &amp; Enquiries{' '}
+              <span className="text-[#8F857D]">Control Center</span>
             </h1>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-white/5 border border-white/10 rounded-xl self-start md:self-auto">
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-[#0C0907] border border-[#FF8A2B]/18 rounded-full self-start md:self-auto">
             <button
               type="button"
               onClick={() => setActiveTab('fleet')}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'fleet'
-                  ? 'bg-[#E8761A] text-white'
-                  : 'text-white/70 hover:text-white'
+                  ? 'btn-amber-pill'
+                  : 'text-[#A89E96] hover:text-[#FAF7F2]'
               }`}
             >
               <Car className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1938,10 +1912,10 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => setActiveTab('enquiries')}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'enquiries'
-                  ? 'bg-[#E8761A] text-white'
-                  : 'text-white/70 hover:text-white'
+                  ? 'btn-amber-pill'
+                  : 'text-[#A89E96] hover:text-[#FAF7F2]'
               }`}
             >
               <Users className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1950,10 +1924,10 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => setActiveTab('security')}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
                 activeTab === 'security'
-                  ? 'bg-[#E8761A] text-white'
-                  : 'text-white/70 hover:text-white'
+                  ? 'btn-amber-pill'
+                  : 'text-[#A89E96] hover:text-[#FAF7F2]'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1962,7 +1936,7 @@ export function AdminDashboard({
           </div>
         </div>
 
-        {/* Animated Glassmorphic Live KPI Row */}
+        {/* Animated Obsidian & Amber Live KPI Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatsCard
             title="Total Fleet Cars"
@@ -1970,7 +1944,7 @@ export function AdminDashboard({
             change={dashboardMetrics.publishedPct}
             changeSuffix="% live"
             icon={Car}
-            gradient="from-[#E8761A] to-amber-500"
+            gradient="from-[#FF9D42] via-[#F26B1D] to-[#C94808]"
           />
           <StatsCard
             title="Published on Site"
@@ -1986,7 +1960,7 @@ export function AdminDashboard({
             change={dashboardMetrics.newEnquiries}
             changeSuffix=" new"
             icon={Users}
-            gradient="from-blue-600 to-indigo-600"
+            gradient="from-amber-500 to-orange-600"
           />
           <StatsCard
             title="Starting 24h Rate"
@@ -1994,12 +1968,12 @@ export function AdminDashboard({
             change={dashboardMetrics.confirmedPct}
             changeSuffix="% confirmed"
             icon={DollarSign}
-            gradient="from-violet-600 to-fuchsia-600"
+            gradient="from-[#E86614] to-[#9E3506]"
           />
         </div>
 
         {feedbackMessage && (
-          <div className="bg-emerald-500/15 border border-emerald-400/30 text-emerald-100 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4">
+          <div className="bg-emerald-500/15 border border-emerald-400/30 text-emerald-100 rounded-2xl px-4 py-3 text-sm flex items-center justify-between gap-4">
             <span>{feedbackMessage}</span>
             <button
               type="button"
@@ -2014,7 +1988,7 @@ export function AdminDashboard({
         {errorBanner && (
           <div
             role="alert"
-            className="bg-red-500/15 border border-red-400/30 text-red-100 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4"
+            className="bg-red-500/15 border border-red-400/30 text-red-100 rounded-2xl px-4 py-3 text-sm flex items-center justify-between gap-4"
           >
             <span>{errorBanner}</span>
             <button
@@ -2033,16 +2007,16 @@ export function AdminDashboard({
             {/* Left: Car Inventory List */}
             <div className="lg:col-span-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-bold text-white">Car Inventory</h2>
+                <h2 className="text-lg font-bold text-[#FAF7F2]">Car Inventory</h2>
                 <div className="flex items-center gap-2">
                   {vehicles.length === 0 && !loadingVehicles && (
                     <button
                       type="button"
                       disabled={seedingFleet}
                       onClick={() => void handleInitializeConfirmedFleet()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/15 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                      className="btn-obsidian-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
                     >
-                      <Car className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                      <Car className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
                       <span>
                         {seedingFleet ? 'Loading 7 Cars...' : 'Load 7 GUNA Cars'}
                       </span>
@@ -2051,7 +2025,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={startAddingNewCar}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#E8761A] hover:bg-[#d46710] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                    className="btn-amber-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Add New Car</span>
@@ -2063,7 +2037,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-2.5">
                 <div className="relative flex-1">
                   <Search
-                    className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-[#8F857D] absolute left-3.5 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -2071,35 +2045,35 @@ export function AdminDashboard({
                     value={fleetSearch}
                     onChange={(e) => setFleetSearch(e.target.value)}
                     placeholder="Filter cars by make, model, or category..."
-                    className="w-full h-10 pl-10 pr-3 text-sm text-white placeholder:text-white/40 bg-white/5 border border-white/10 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                    className="obsidian-input w-full h-10 pl-10 pr-3 text-sm rounded-full"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadVehicles()}
                   disabled={loadingVehicles}
-                  className="inline-flex items-center justify-center w-10 h-10 text-white/75 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-colors cursor-pointer shrink-0"
+                  className="btn-obsidian-pill inline-flex items-center justify-center w-10 h-10 cursor-pointer shrink-0"
                   aria-label="Refresh fleet inventory"
                 >
                   <RefreshCw
-                    className={`w-4 h-4 ${loadingVehicles ? 'animate-spin' : ''}`}
+                    className={`w-4 h-4 text-[#FF8A2B] ${loadingVehicles ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
                 </button>
               </div>
 
               {loadingVehicles ? (
-                <div className="glass-card rounded-2xl p-10 text-center text-sm text-white/60">
+                <div className="obsidian-bento rounded-3xl p-10 text-center text-sm text-[#A89E96]">
                   Loading fleet records...
                 </div>
               ) : filteredVehicles.length === 0 ? (
-                <div className="glass-card rounded-2xl p-8 text-center space-y-4">
-                  <p className="text-sm font-semibold text-white">
+                <div className="obsidian-bento rounded-3xl p-8 text-center space-y-4">
+                  <p className="text-sm font-semibold text-[#FAF7F2]">
                     {vehicles.length === 0
                       ? 'No live cars saved in Firestore yet'
                       : 'No cars match your search'}
                   </p>
-                  <p className="text-xs text-white/60 leading-relaxed max-w-md mx-auto">
+                  <p className="text-xs text-[#A89E96] leading-relaxed max-w-md mx-auto">
                     {vehicles.length === 0
                       ? 'Import your 7 GUNA models in one click so you can edit each car and upload real car photos directly from your phone or computer.'
                       : 'Clear the search filter to see all saved cars.'}
@@ -2109,7 +2083,7 @@ export function AdminDashboard({
                       type="button"
                       onClick={() => void handleInitializeConfirmedFleet()}
                       disabled={seedingFleet}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#E8761A] hover:bg-[#d16510] disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
+                      className="btn-amber-pill inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold disabled:opacity-60 cursor-pointer"
                     >
                       <Car className="w-4 h-4" aria-hidden="true" />
                       <span>{seedingFleet ? 'Loading 7 Cars...' : 'Load 7 GUNA Cars to Edit Photos'}</span>
@@ -2125,30 +2099,45 @@ export function AdminDashboard({
                     return (
                       <div
                         key={vehicle.id}
-                        className={`glass-card rounded-2xl p-4 transition-all ${
+                        className={`rounded-3xl p-4 transition-all ${
                           formState.id === vehicle.id
-                            ? 'border-[#E8761A] ring-1 ring-[#E8761A]/40'
-                            : 'hover:border-white/25'
+                            ? 'obsidian-bento-featured'
+                            : 'obsidian-bento-glow'
                         }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                           <div className="flex items-start gap-3.5 min-w-0">
-                            <div className="w-20 h-16 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
+                            <div className="w-20 h-16 rounded-2xl overflow-hidden bg-[#080604] border border-white/10 shrink-0 flex items-center justify-center relative">
                               {vehicle.primaryPhotoUrl ? (
                                 <img
-                                  src={resolveBackendAssetUrl(vehicle.primaryPhotoUrl)}
+                                  src={
+                                    brokenPhotoUrls[vehicle.primaryPhotoUrl]
+                                      ? getFallbackStudioPhotoForVehicle(vehicle)
+                                      : resolveBackendAssetUrl(vehicle.primaryPhotoUrl)
+                                  }
                                   alt={`${vehicle.make} ${vehicle.model} fleet preview`}
                                   loading="lazy"
                                   decoding="async"
                                   referrerPolicy="no-referrer"
+                                  onError={() => {
+                                    if (
+                                      vehicle.primaryPhotoUrl &&
+                                      !brokenPhotoUrls[vehicle.primaryPhotoUrl]
+                                    ) {
+                                      setBrokenPhotoUrls((prev) => ({
+                                        ...prev,
+                                        [vehicle.primaryPhotoUrl]: true,
+                                      }));
+                                    }
+                                  }}
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <Car className="w-6 h-6 text-white/35" aria-hidden="true" />
+                                <Car className="w-6 h-6 text-[#8F857D]" aria-hidden="true" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs text-white/55">
+                              <p className="text-xs text-[#8F857D]">
                                 <span
                                   className={
                                     vehicle.published
@@ -2160,14 +2149,14 @@ export function AdminDashboard({
                                 </span>{' '}
                                 · {vehicle.category}
                               </p>
-                              <h3 className="text-sm font-bold text-white truncate mt-0.5">
+                              <h3 className="text-sm font-bold text-[#FAF7F2] truncate mt-0.5">
                                 {vehicle.make} {vehicle.model}
                               </h3>
-                              <p className="text-xs text-white/75 font-mono tabular-nums mt-0.5">
+                              <p className="text-xs text-[#FFB86C] font-mono tabular-nums mt-0.5">
                                 {formatINR(vehicle.ratePer24Hours)}/24h · {vehicle.mileageMinKmpl}–
                                 {vehicle.mileageMaxKmpl} km/L · ₹{vehicle.excessKmRate}/km
                               </p>
-                              <p className="text-xs text-white/50 mt-1">
+                              <p className="text-xs text-[#A89E96] mt-1">
                                 Seats:{' '}
                                 {vehicle.seatingCapacity > 0
                                   ? `${vehicle.seatingCapacity}-Seater`
@@ -2182,15 +2171,15 @@ export function AdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => startEditingVehicle(vehicle)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors cursor-pointer"
+                                className="btn-obsidian-pill inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                               >
-                                <Edit3 className="w-3 h-3" aria-hidden="true" />
+                                <Edit3 className="w-3 h-3 text-[#FF8A2B]" aria-hidden="true" />
                                 <span>Edit</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleTogglePublish(vehicle)}
-                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                                className={`px-3 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
                                   vehicle.published
                                     ? 'text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/25'
                                     : 'text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25'
@@ -2212,7 +2201,7 @@ export function AdminDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteVehicleId(null)}
-                                  className="text-white/55 hover:text-white cursor-pointer"
+                                  className="text-[#A89E96] hover:text-[#FAF7F2] cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -2221,7 +2210,7 @@ export function AdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteVehicleId(vehicle.id)}
-                                className="inline-flex items-center gap-1 text-xs text-white/45 hover:text-red-400 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs text-[#8F857D] hover:text-red-400 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" aria-hidden="true" />
                                 <span>Delete Car</span>
@@ -2231,11 +2220,11 @@ export function AdminDashboard({
                         </div>
 
                         {/* Daily Availability Quick Control (Available / Unavailable / Available After Time) */}
-                        <div className="mt-3.5 pt-3 border-t border-white/10 space-y-2.5">
+                        <div className="mt-3.5 pt-3 border-t border-white/[0.08] space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2 text-xs">
                               <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 font-semibold rounded-md border ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 font-semibold rounded-full border ${
                                   avail.status === 'available'
                                     ? 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30'
                                     : avail.status === 'unavailable'
@@ -2247,7 +2236,7 @@ export function AdminDashboard({
                                 <span>{avail.badgeText}</span>
                               </span>
                               {vehicle.availabilityUpdatedAt && (
-                                <span className="text-[11px] text-white/40">
+                                <span className="text-[11px] text-[#8F857D]">
                                   Updated {formatFriendlyDateTime(vehicle.availabilityUpdatedAt)}
                                 </span>
                               )}
@@ -2260,10 +2249,10 @@ export function AdminDashboard({
                                 onClick={() =>
                                   void handleUpdateVehicleAvailability(vehicle, 'available', '', '')
                                 }
-                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer ${
                                   avail.status === 'available' && !isEditingAvail
                                     ? 'bg-emerald-500 text-white border-emerald-400'
-                                    : 'bg-white/5 text-white/75 border-white/10 hover:border-emerald-400/50 hover:text-emerald-300'
+                                    : 'bg-[#080604] text-[#C9BEB2] border-white/10 hover:border-emerald-400/50 hover:text-emerald-300'
                                 }`}
                               >
                                 Available
@@ -2279,10 +2268,10 @@ export function AdminDashboard({
                                     '',
                                   )
                                 }
-                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer ${
                                   avail.status === 'unavailable' && !isEditingAvail
                                     ? 'bg-red-500 text-white border-red-400'
-                                    : 'bg-white/5 text-white/75 border-white/10 hover:border-red-400/50 hover:text-red-300'
+                                    : 'bg-[#080604] text-[#C9BEB2] border-white/10 hover:border-red-400/50 hover:text-red-300'
                                 }`}
                               >
                                 Unavailable
@@ -2301,10 +2290,10 @@ export function AdminDashboard({
                                     setAvailabilityDraftNote(vehicle.availabilityNote || '');
                                   }
                                 }}
-                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer ${
                                   avail.status === 'available_after' || isEditingAvail
-                                    ? 'bg-[#E8761A] text-white border-[#E8761A]'
-                                    : 'bg-white/5 text-white/75 border-white/10 hover:border-amber-400/50 hover:text-amber-200'
+                                    ? 'bg-gradient-to-b from-[#FF9D42] to-[#C94808] text-white border-[#FFBE78]/45'
+                                    : 'bg-[#080604] text-[#C9BEB2] border-white/10 hover:border-[#FF8A2B]/50 hover:text-[#FFB86C]'
                                 }`}
                               >
                                 After Time
@@ -2313,27 +2302,27 @@ export function AdminDashboard({
                           </div>
 
                           {vehicle.availabilityNote && !isEditingAvail && (
-                            <p className="text-[11px] text-white/55">
+                            <p className="text-[11px] text-[#A89E96]">
                               Status note: {vehicle.availabilityNote}
                             </p>
                           )}
 
                           {isEditingAvail && (
-                            <div className="bg-black/35 border border-amber-400/25 rounded-xl p-3 space-y-2.5">
+                            <div className="bg-[#0B0806] border border-[#FF8A2B]/30 rounded-2xl p-3.5 space-y-2.5">
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
-                                  <label className="block text-[11px] font-semibold text-amber-200 mb-1">
+                                  <label className="block text-[11px] font-semibold text-[#FFB86C] mb-1">
                                     Available After (Date &amp; Time) *
                                   </label>
                                   <input
                                     type="datetime-local"
                                     value={availabilityDraftAfter}
                                     onChange={(e) => setAvailabilityDraftAfter(e.target.value)}
-                                    className="w-full h-9 px-2.5 text-xs text-white bg-[#1a1a1f] border border-white/15 rounded-lg tabular-nums focus:outline-none focus:border-[#E8761A]"
+                                    className="obsidian-input w-full h-9 px-2.5 text-xs rounded-xl tabular-nums"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-semibold text-white/70 mb-1">
+                                  <label className="block text-[11px] font-semibold text-[#E7DED4] mb-1">
                                     Optional Note (e.g. Returning from Madurai)
                                   </label>
                                   <input
@@ -2342,7 +2331,7 @@ export function AdminDashboard({
                                     value={availabilityDraftNote}
                                     onChange={(e) => setAvailabilityDraftNote(e.target.value)}
                                     placeholder="e.g. Returning by 6 PM today"
-                                    className="w-full h-9 px-2.5 text-xs text-white placeholder:text-white/35 bg-[#1a1a1f] border border-white/15 rounded-lg focus:outline-none focus:border-[#E8761A]"
+                                    className="obsidian-input w-full h-9 px-2.5 text-xs rounded-xl"
                                   />
                                 </div>
                               </div>
@@ -2350,7 +2339,7 @@ export function AdminDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setEditingAvailabilityId(null)}
-                                  className="px-2.5 py-1 text-xs text-white/60 hover:text-white cursor-pointer"
+                                  className="px-3 py-1 text-xs text-[#A89E96] hover:text-[#FAF7F2] cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -2365,7 +2354,7 @@ export function AdminDashboard({
                                       availabilityDraftNote,
                                     )
                                   }
-                                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#E8761A] hover:bg-[#d16510] disabled:opacity-50 rounded-lg cursor-pointer"
+                                  className="btn-amber-pill px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
                                 >
                                   {isSavingAvail ? 'Saving...' : 'Save Availability Time'}
                                 </button>
@@ -2381,13 +2370,13 @@ export function AdminDashboard({
             </div>
 
             {/* Right: Add / Edit Car Details & Photo Manager */}
-            <div ref={formCardRef} className="lg:col-span-6 glass-card rounded-2xl p-6 sm:p-7">
-              <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div ref={formCardRef} className="lg:col-span-6 obsidian-bento-glow rounded-3xl p-6 sm:p-7">
+              <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
                 <div>
-                  <h2 className="text-lg font-bold text-white">
+                  <h2 className="text-lg font-bold text-[#FAF7F2]">
                     {formState.id ? 'Edit Car Details' : 'Add New Car'}
                   </h2>
-                  <p className="text-xs text-white/55 mt-0.5">
+                  <p className="text-xs text-[#A89E96] mt-0.5">
                     Add a car, edit rates and specifications, or remove photos below.
                   </p>
                 </div>
@@ -2395,7 +2384,7 @@ export function AdminDashboard({
                   <button
                     type="button"
                     onClick={startAddingNewCar}
-                    className="text-xs font-semibold text-[#E8761A] hover:underline whitespace-nowrap cursor-pointer"
+                    className="text-xs font-semibold text-[#FF8A2B] hover:text-[#FFB86C] hover:underline whitespace-nowrap cursor-pointer"
                   >
                     + New Blank Car
                   </button>
@@ -2403,10 +2392,10 @@ export function AdminDashboard({
               </div>
 
               {/* Quick Confirmed Preset Loader */}
-              <div className="mt-4 pb-4 border-b border-white/10">
+              <div className="mt-4 pb-4 border-b border-white/[0.08]">
                 <label
                   htmlFor="preset-loader"
-                  className="block text-xs font-semibold text-white/75 mb-1.5"
+                  className="block text-xs font-semibold text-[#E7DED4] mb-1.5"
                 >
                   Quick-Fill Confirmed GUNA Model Preset (Optional)
                 </label>
@@ -2416,11 +2405,11 @@ export function AdminDashboard({
                   onChange={(e) => {
                     if (e.target.value) applyConfirmedPreset(e.target.value);
                   }}
-                  className="w-full h-10 px-3 text-xs bg-[#222222] border border-white/15 rounded-xl text-white focus:outline-none focus:border-[#E8761A]"
+                  className="obsidian-input w-full h-10 px-3 text-xs rounded-xl"
                 >
-                  <option value="">Choose a preset model...</option>
+                  <option value="" className="bg-[#120D0A] text-[#FAF7F2]">Choose a preset model...</option>
                   {CONFIRMED_FLEET_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <option key={p.id} value={p.id} className="bg-[#120D0A] text-[#FAF7F2]">
                       {p.make} {p.model} — {formatINR(p.ratePer24Hours)}/24h ({p.mileageMinKmpl}–
                       {p.mileageMaxKmpl} km/L, ₹{p.excessKmRate}/km)
                     </option>
@@ -2431,7 +2420,7 @@ export function AdminDashboard({
               <form onSubmit={handleSaveVehicle} className="mt-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Car Make *
                     </label>
                     <input
@@ -2441,11 +2430,11 @@ export function AdminDashboard({
                       value={formState.make}
                       onChange={(e) => setFormState((s) => ({ ...s, make: e.target.value }))}
                       placeholder="e.g. Maruti Suzuki"
-                      className="w-full h-10 px-3 text-sm text-white placeholder:text-white/35 bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Car Model *
                     </label>
                     <input
@@ -2455,14 +2444,14 @@ export function AdminDashboard({
                       value={formState.model}
                       onChange={(e) => setFormState((s) => ({ ...s, model: e.target.value }))}
                       placeholder="e.g. Ertiga"
-                      className="w-full h-10 px-3 text-sm text-white placeholder:text-white/35 bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm rounded-xl"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Category
                     </label>
                     <select
@@ -2473,17 +2462,17 @@ export function AdminDashboard({
                           category: e.target.value as VehicleCategory,
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm text-white bg-[#222222] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm rounded-xl"
                     >
                       {VEHICLE_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
+                        <option key={c} value={c} className="bg-[#120D0A] text-[#FAF7F2]">
                           {c}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Pickup Hub
                     </label>
                     <select
@@ -2491,10 +2480,10 @@ export function AdminDashboard({
                       onChange={(e) =>
                         setFormState((s) => ({ ...s, pickupLocation: e.target.value }))
                       }
-                      className="w-full h-10 px-3 text-sm text-white bg-[#222222] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm rounded-xl"
                     >
                       {PICKUP_LOCATIONS.map((loc) => (
-                        <option key={loc} value={loc}>
+                        <option key={loc} value={loc} className="bg-[#120D0A] text-[#FAF7F2]">
                           {loc}
                         </option>
                       ))}
@@ -2504,7 +2493,7 @@ export function AdminDashboard({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       24-Hr Rate (₹)
                     </label>
                     <input
@@ -2518,11 +2507,11 @@ export function AdminDashboard({
                           ratePer24Hours: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Included km
                     </label>
                     <input
@@ -2536,11 +2525,11 @@ export function AdminDashboard({
                           includedKmPer24Hours: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Excess (₹/km)
                     </label>
                     <input
@@ -2554,14 +2543,14 @@ export function AdminDashboard({
                           excessKmRate: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Mileage Min
                     </label>
                     <input
@@ -2575,11 +2564,11 @@ export function AdminDashboard({
                           mileageMinKmpl: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Mileage Max
                     </label>
                     <input
@@ -2593,11 +2582,11 @@ export function AdminDashboard({
                           mileageMaxKmpl: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Extra Hr (₹)
                     </label>
                     <input
@@ -2611,14 +2600,14 @@ export function AdminDashboard({
                           extraHourRate: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-sm font-mono tabular-nums text-white bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Seating
                     </label>
                     <select
@@ -2629,16 +2618,16 @@ export function AdminDashboard({
                           seatingCapacity: Number(e.target.value),
                         }))
                       }
-                      className="w-full h-10 px-3 text-xs text-white bg-[#222222] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-xs rounded-xl"
                     >
-                      <option value={0}>Pending Confirmation</option>
-                      <option value={5}>5 Seater</option>
-                      <option value={7}>7 Seater</option>
-                      <option value={8}>8 Seater</option>
+                      <option value={0} className="bg-[#120D0A] text-[#FAF7F2]">Pending Confirmation</option>
+                      <option value={5} className="bg-[#120D0A] text-[#FAF7F2]">5 Seater</option>
+                      <option value={7} className="bg-[#120D0A] text-[#FAF7F2]">7 Seater</option>
+                      <option value={8} className="bg-[#120D0A] text-[#FAF7F2]">8 Seater</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Transmission
                     </label>
                     <select
@@ -2649,17 +2638,17 @@ export function AdminDashboard({
                           transmission: e.target.value as TransmissionType,
                         }))
                       }
-                      className="w-full h-10 px-3 text-xs text-white bg-[#222222] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-xs rounded-xl"
                     >
                       {TRANSMISSIONS.map((t) => (
-                        <option key={t} value={t}>
+                        <option key={t} value={t} className="bg-[#120D0A] text-[#FAF7F2]">
                           {t}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-white/75 mb-1">
+                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Fuel Type
                     </label>
                     <select
@@ -2670,10 +2659,10 @@ export function AdminDashboard({
                           fuelType: e.target.value as FuelType,
                         }))
                       }
-                      className="w-full h-10 px-3 text-xs text-white bg-[#222222] border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input w-full h-10 px-3 text-xs rounded-xl"
                     >
                       {FUEL_TYPES.map((f) => (
-                        <option key={f} value={f}>
+                        <option key={f} value={f} className="bg-[#120D0A] text-[#FAF7F2]">
                           {f}
                         </option>
                       ))}
@@ -2682,7 +2671,7 @@ export function AdminDashboard({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-white/75 mb-1">
+                  <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                     Car Description &amp; Highlights
                   </label>
                   <textarea
@@ -2691,17 +2680,28 @@ export function AdminDashboard({
                     value={formState.notes}
                     onChange={(e) => setFormState((s) => ({ ...s, notes: e.target.value }))}
                     placeholder="Highlight comfort, luggage space, or highway suitability..."
-                    className="w-full p-3 text-sm text-white placeholder:text-white/35 bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                    className="obsidian-input w-full p-3 text-sm rounded-xl"
                   />
                 </div>
 
                 {/* Photo Manager */}
-                <div className="pt-4 border-t border-white/10 space-y-3.5">
+                <div className="pt-4 border-t border-white/[0.08] space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-white">
+                    <label className="text-xs font-bold text-[#FAF7F2]">
                       Car Photos ({formState.photos.length}/12)
                     </label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {formState.photos.some(
+                        (p) => brokenPhotoUrls[p.url] || p.url.startsWith('/assets/uploads/'),
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveBrokenPhotos}
+                          className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                        >
+                          Remove Expired Local Photos
+                        </button>
+                      )}
                       {formState.photos.some((p) => p.url.startsWith('/src/assets/')) && (
                         <button
                           type="button"
@@ -2711,9 +2711,30 @@ export function AdminDashboard({
                           Remove Stock Placeholder(s)
                         </button>
                       )}
-                      <span className="text-xs text-white/50">Upload real car photos</span>
+                      <span className="text-xs text-[#8F857D]">Upload real car photos</span>
                     </div>
                   </div>
+
+                  {formState.photos.some(
+                    (p) => brokenPhotoUrls[p.url] || p.url.startsWith('/assets/uploads/'),
+                  ) && (
+                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-100 leading-relaxed">
+                      <span className="font-semibold text-amber-300">
+                        Old temporary uploads expired:
+                      </span>{' '}
+                      Photos uploaded before Cloudinary was connected were stored on temporary
+                      server disk and cleared after restart. Click{' '}
+                      <button
+                        type="button"
+                        onClick={handleRemoveBrokenPhotos}
+                        className="underline font-semibold text-[#FAF7F2] cursor-pointer"
+                      >
+                        Remove Expired Local Photos
+                      </button>{' '}
+                      and re-upload your real car photos below — Cloudinary CDN is now active so new
+                      uploads stay permanent.
+                    </div>
+                  )}
 
                   {/* Direct Device / Phone Photo Upload Dropzone */}
                   <div
@@ -2730,10 +2751,10 @@ export function AdminDashboard({
                       setIsDragOverPhotos(false);
                       void handleUploadPhotoFiles(e.dataTransfer.files);
                     }}
-                    className={`rounded-xl border border-dashed p-4 transition-colors ${
+                    className={`rounded-2xl border border-dashed p-4 transition-colors ${
                       isDragOverPhotos
-                        ? 'border-[#E8761A] bg-[#E8761A]/15'
-                        : 'border-white/20 bg-white/[0.03] hover:border-[#E8761A]/60'
+                        ? 'border-[#FF8A2B] bg-[#FF8A2B]/14'
+                        : 'border-[#FF8A2B]/28 bg-[#0B0806]/70 hover:border-[#FF8A2B]/65'
                     }`}
                   >
                     <input
@@ -2748,18 +2769,18 @@ export function AdminDashboard({
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#E8761A]/15 border border-[#E8761A]/30 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 flex items-center justify-center shrink-0">
                           {uploadingPhotos ? (
-                            <Loader2 className="w-5 h-5 text-[#E8761A] animate-spin" aria-hidden="true" />
+                            <Loader2 className="w-5 h-5 text-[#FF8A2B] animate-spin" aria-hidden="true" />
                           ) : (
-                            <Upload className="w-5 h-5 text-[#E8761A]" aria-hidden="true" />
+                            <Upload className="w-5 h-5 text-[#FF8A2B]" aria-hidden="true" />
                           )}
                         </div>
                         <div>
-                          <p className="text-xs font-semibold text-white">
+                          <p className="text-xs font-semibold text-[#FAF7F2]">
                             {uploadProgressText || 'Upload Car Photos from Computer or Phone'}
                           </p>
-                          <p className="text-[11px] text-white/55 mt-0.5">
+                          <p className="text-[11px] text-[#A89E96] mt-0.5">
                             JPG, PNG, or WebP · Drag & drop here or choose multiple photos (auto-optimized)
                           </p>
                         </div>
@@ -2770,17 +2791,17 @@ export function AdminDashboard({
                           aria-label="Photo category"
                           value={newPhotoCategory}
                           onChange={(e) => setNewPhotoCategory(e.target.value as PhotoCategory)}
-                          className="h-9 px-2.5 text-xs text-white bg-[#222222] border border-white/15 rounded-xl"
+                          className="obsidian-input h-9 px-2.5 text-xs rounded-xl"
                         >
-                          <option value="exterior">Exterior</option>
-                          <option value="interior">Interior</option>
-                          <option value="other">Other</option>
+                          <option value="exterior" className="bg-[#120D0A] text-[#FAF7F2]">Exterior</option>
+                          <option value="interior" className="bg-[#120D0A] text-[#FAF7F2]">Interior</option>
+                          <option value="other" className="bg-[#120D0A] text-[#FAF7F2]">Other</option>
                         </select>
                         <button
                           type="button"
                           disabled={uploadingPhotos || formState.photos.length >= 12}
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-xs font-semibold text-white bg-[#E8761A] hover:bg-[#d16510] disabled:opacity-50 rounded-xl whitespace-nowrap transition-colors cursor-pointer"
+                          className="btn-amber-pill inline-flex items-center justify-center gap-1.5 px-4 h-9 text-xs font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
                         >
                           <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{uploadingPhotos ? 'Uploading...' : 'Choose Photos'}</span>
@@ -2796,14 +2817,14 @@ export function AdminDashboard({
                       value={newPhotoUrl}
                       onChange={(e) => setNewPhotoUrl(e.target.value)}
                       placeholder="Or paste an https:// image link..."
-                      className="flex-1 h-9 px-3 text-xs text-white placeholder:text-white/35 bg-white/5 border border-white/15 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                      className="obsidian-input flex-1 h-9 px-3 text-xs rounded-xl"
                     />
                     <button
                       type="button"
                       onClick={() => handleAddPhoto(newPhotoUrl, newPhotoCategory)}
-                      className="inline-flex items-center justify-center gap-1 px-3 h-9 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 rounded-xl whitespace-nowrap cursor-pointer"
+                      className="btn-obsidian-pill inline-flex items-center justify-center gap-1 px-4 h-9 text-xs font-semibold whitespace-nowrap cursor-pointer"
                     >
-                      <ImagePlus className="w-3.5 h-3.5 text-[#E8761A]" aria-hidden="true" />
+                      <ImagePlus className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
                       <span>Add Link</span>
                     </button>
                   </div>
@@ -2815,38 +2836,68 @@ export function AdminDashboard({
                         const isUploadedPhoto =
                           isCloudinaryPhoto || photo.url.startsWith('/assets/uploads/');
                         const isStockPhoto = photo.url.startsWith('/src/assets/');
+                        const isBroken = Boolean(brokenPhotoUrls[photo.url]);
                         return (
                           <div
                             key={`${photo.url}-${idx}`}
-                            className={`border rounded-xl overflow-hidden bg-white/5 ${
-                              photo.isPrimary ? 'border-[#E8761A]' : 'border-white/10'
+                            className={`border rounded-2xl overflow-hidden bg-[#0B0806] ${
+                              isBroken
+                                ? 'border-amber-500/45'
+                                : photo.isPrimary
+                                  ? 'border-[#FF8A2B]'
+                                  : 'border-white/10'
                             }`}
                           >
-                            <div className="relative aspect-[4/3] bg-black/40 overflow-hidden">
-                              <img
-                                src={resolveBackendAssetUrl(photo.url)}
-                                alt={`Vehicle ${photo.category} view`}
-                                loading="lazy"
-                                decoding="async"
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
+                            <div className="relative aspect-[4/3] bg-black/50 overflow-hidden">
+                              {isBroken ? (
+                                <div className="w-full h-full flex flex-col items-center justify-center p-2.5 text-center bg-[#1b140f]">
+                                  <ShieldAlert
+                                    className="w-5 h-5 text-amber-400 mb-1"
+                                    aria-hidden="true"
+                                  />
+                                  <p className="text-[10px] font-semibold text-amber-200 leading-tight">
+                                    Expired Local File
+                                  </p>
+                                  <p className="text-[9px] text-[#A89E96] mt-0.5 leading-tight">
+                                    Delete &amp; re-upload to Cloud CDN
+                                  </p>
+                                </div>
+                              ) : (
+                                <img
+                                  src={resolveBackendAssetUrl(photo.url)}
+                                  alt={`Vehicle ${photo.category} view`}
+                                  loading="lazy"
+                                  decoding="async"
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setBrokenPhotoUrls((prev) => ({
+                                      ...prev,
+                                      [photo.url]: true,
+                                    }))
+                                  }
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
                               <span
-                                className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded ${
-                                  isUploadedPhoto
-                                    ? 'bg-emerald-600/90 text-white'
-                                    : isStockPhoto
-                                      ? 'bg-black/75 text-amber-200'
-                                      : 'bg-black/75 text-white/90'
+                                className={`absolute top-1.5 left-1.5 px-2 py-0.5 text-[10px] font-semibold rounded-full ${
+                                  isBroken
+                                    ? 'bg-amber-600/90 text-white'
+                                    : isUploadedPhoto
+                                      ? 'bg-emerald-600/90 text-white'
+                                      : isStockPhoto
+                                        ? 'bg-black/75 text-amber-200'
+                                        : 'bg-black/75 text-white/90'
                                 }`}
                               >
-                                {isCloudinaryPhoto
-                                  ? 'Cloud CDN'
-                                  : isUploadedPhoto
-                                    ? 'Uploaded'
-                                    : isStockPhoto
-                                      ? 'Stock'
-                                      : photo.category}
+                                {isBroken
+                                  ? 'Expired'
+                                  : isCloudinaryPhoto
+                                    ? 'Cloud CDN'
+                                    : isUploadedPhoto
+                                      ? 'Local'
+                                      : isStockPhoto
+                                        ? 'Stock'
+                                        : photo.category}
                               </span>
                             </div>
                             <div className="p-2 flex items-center justify-between gap-1 text-[11px]">
@@ -2855,8 +2906,8 @@ export function AdminDashboard({
                                 onClick={() => handleSetPrimaryPhoto(idx)}
                                 className={`inline-flex items-center gap-1 font-semibold cursor-pointer ${
                                   photo.isPrimary
-                                    ? 'text-[#E8761A]'
-                                    : 'text-white/60 hover:text-white'
+                                    ? 'text-[#FF8A2B]'
+                                    : 'text-[#A89E96] hover:text-[#FAF7F2]'
                                 }`}
                               >
                                 <Star className="w-3 h-3" aria-hidden="true" />
@@ -2865,7 +2916,7 @@ export function AdminDashboard({
                               <button
                                 type="button"
                                 onClick={() => handleRemovePhoto(idx)}
-                                className="text-white/45 hover:text-red-400 cursor-pointer"
+                                className="text-[#8F857D] hover:text-red-400 cursor-pointer"
                                 aria-label="Remove photo"
                               >
                                 <Trash2 className="w-3 h-3" aria-hidden="true" />
@@ -2878,7 +2929,7 @@ export function AdminDashboard({
                   )}
 
                   <details className="pt-1">
-                    <summary className="text-[11px] text-white/45 hover:text-white/70 cursor-pointer select-none">
+                    <summary className="text-[11px] text-[#8F857D] hover:text-[#D6CBC0] cursor-pointer select-none">
                       Optional stock placeholder visuals
                     </summary>
                     <div className="flex flex-wrap gap-1.5 pt-2">
@@ -2887,7 +2938,7 @@ export function AdminDashboard({
                           key={`${preset.label}-${idx}`}
                           type="button"
                           onClick={() => handleAddPhoto(preset.url, preset.category)}
-                          className="px-2.5 py-1 text-xs text-amber-200 bg-[#E8761A]/15 hover:bg-[#E8761A]/25 border border-[#E8761A]/25 rounded-lg transition-colors cursor-pointer"
+                          className="px-3 py-1 text-xs text-[#FFD1A1] bg-[#FF8A2B]/14 hover:bg-[#FF8A2B]/24 border border-[#FF8A2B]/28 rounded-full transition-colors cursor-pointer"
                         >
                           + {preset.label.split(' (')[0]}
                         </button>
@@ -2896,15 +2947,15 @@ export function AdminDashboard({
                   </details>
                 </div>
 
-                <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <label className="inline-flex items-center gap-2.5 text-sm text-white/85 cursor-pointer">
+                <div className="pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <label className="inline-flex items-center gap-2.5 text-sm text-[#E7DED4] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.published}
                       onChange={(e) =>
                         setFormState((s) => ({ ...s, published: e.target.checked }))
                       }
-                      className="w-4 h-4 rounded border-white/25 bg-white/10 accent-[#E8761A]"
+                      className="w-4 h-4 rounded border-white/25 bg-[#0B0806] accent-[#F26B1D]"
                     />
                     <span>Show on public website</span>
                   </label>
@@ -2922,7 +2973,7 @@ export function AdminDashboard({
                             setConfirmDeleteVehicleId(targetId);
                           }
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-red-300 bg-red-500/15 hover:bg-red-500/25 border border-red-400/30 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-red-300 bg-red-500/15 hover:bg-red-500/25 border border-red-400/30 rounded-full transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
@@ -2936,7 +2987,7 @@ export function AdminDashboard({
                     <button
                       type="submit"
                       disabled={savingVehicle}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#E8761A] hover:bg-[#d46710] disabled:opacity-60 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                      className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold disabled:opacity-60 whitespace-nowrap cursor-pointer"
                     >
                       {formState.id ? (
                         <Check className="w-4 h-4" aria-hidden="true" />
@@ -2962,15 +3013,15 @@ export function AdminDashboard({
         {activeTab === 'enquiries' && (
           <div className="space-y-6">
             {/* Filter & Search Toolbar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 glass-card rounded-2xl p-4">
-              <div className="flex items-center gap-1 p-1 bg-white/5 rounded-xl overflow-x-auto">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 obsidian-bento rounded-3xl p-4">
+              <div className="flex items-center gap-1.5 p-1.5 bg-[#080604] border border-[#FF8A2B]/15 rounded-full overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setStatusFilter('all')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer ${
+                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer ${
                     statusFilter === 'all'
-                      ? 'bg-[#E8761A] text-white'
-                      : 'text-white/65 hover:text-white'
+                      ? 'btn-amber-pill'
+                      : 'text-[#A89E96] hover:text-[#FAF7F2]'
                   }`}
                 >
                   All
@@ -2980,10 +3031,10 @@ export function AdminDashboard({
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(st)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap cursor-pointer ${
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer ${
                       statusFilter === st
-                        ? 'bg-[#E8761A] text-white'
-                        : 'text-white/65 hover:text-white'
+                        ? 'btn-amber-pill'
+                        : 'text-[#A89E96] hover:text-[#FAF7F2]'
                     }`}
                   >
                     {STATUS_LABELS[st]}
@@ -2994,7 +3045,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-3">
                 <div className="relative flex-1 lg:w-72">
                   <Search
-                    className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-[#8F857D] absolute left-3.5 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -3002,17 +3053,17 @@ export function AdminDashboard({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search name, phone, car, ref..."
-                    className="w-full h-10 pl-9 pr-3 text-sm text-white placeholder:text-white/40 bg-white/5 border border-white/10 rounded-xl focus:outline-none focus:border-[#E8761A]"
+                    className="obsidian-input w-full h-10 pl-9 pr-3 text-sm rounded-full"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => void loadEnquiries()}
                   disabled={loadingEnquiries}
-                  className="inline-flex items-center gap-1.5 px-3.5 h-10 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="btn-obsidian-pill inline-flex items-center gap-1.5 px-4 h-10 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <RefreshCw
-                    className={`w-3.5 h-3.5 ${loadingEnquiries ? 'animate-spin' : ''}`}
+                    className={`w-3.5 h-3.5 text-[#FF8A2B] ${loadingEnquiries ? 'animate-spin' : ''}`}
                     aria-hidden="true"
                   />
                   <span>Refresh</span>
@@ -3021,28 +3072,28 @@ export function AdminDashboard({
             </div>
 
             {/* Enquiries List */}
-            <div className="glass-card rounded-2xl overflow-hidden">
+            <div className="obsidian-bento rounded-3xl overflow-hidden">
               {loadingEnquiries ? (
-                <div className="p-10 text-center text-sm text-white/60">
+                <div className="p-10 text-center text-sm text-[#A89E96]">
                   Loading enquiries...
                 </div>
               ) : filteredEnquiries.length === 0 ? (
                 <div className="p-12 text-center">
-                  <p className="text-sm font-medium text-white">No customer enquiries found</p>
-                  <p className="text-xs text-white/55 mt-1">
+                  <p className="text-sm font-medium text-[#FAF7F2]">No customer enquiries found</p>
+                  <p className="text-xs text-[#A89E96] mt-1">
                     New enquiries submitted on the public website appear here automatically.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-white/10">
+                <div className="divide-y divide-white/[0.08]">
                   {filteredEnquiries.map((item) => {
                     const isEditing = editingEnquiryId === item.id;
                     return (
-                      <div key={item.id} className="p-5 sm:p-6 hover:bg-white/[0.03]">
+                      <div key={item.id} className="p-5 sm:p-6 hover:bg-[#FF8A2B]/[0.04] transition-colors">
                         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                           <div className="space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-white/55">
-                              <span className="font-mono font-semibold text-white">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[#8F857D]">
+                              <span className="font-mono font-semibold text-[#FAF7F2]">
                                 {item.referenceCode}
                               </span>
                               <span aria-hidden="true">·</span>
@@ -3051,36 +3102,36 @@ export function AdminDashboard({
                                   item.status === 'confirmed'
                                     ? 'text-emerald-400'
                                     : item.status === 'new'
-                                      ? 'text-[#E8761A]'
+                                      ? 'text-[#FF8A2B]'
                                       : item.status === 'cancelled'
                                         ? 'text-red-400'
-                                        : 'text-white/80'
+                                        : 'text-[#D6CBC0]'
                                 }`}
                               >
                                 Status: {STATUS_LABELS[item.status]}
                               </span>
                               <span aria-hidden="true">·</span>
-                              <span>{item.vehiclePreference}</span>
+                              <span className="text-[#C9BEB2]">{item.vehiclePreference}</span>
                               {item.source === 'ai-bot' && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-md">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFD1A1] bg-[#FF8A2B]/14 border border-[#FF8A2B]/30 rounded-full">
                                   <Bot className="w-3 h-3" aria-hidden="true" />
                                   <span>AI Bot</span>
                                 </span>
                               )}
                               {item.paymentStatus === 'paid' && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-400/30 rounded-md">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-400/30 rounded-full">
                                   <CreditCard className="w-3 h-3" aria-hidden="true" />
                                   <span>Paid Online</span>
                                 </span>
                               )}
                             </div>
 
-                            <h3 className="text-base font-bold text-white">{item.customerName}</h3>
+                            <h3 className="text-base font-bold text-[#FAF7F2]">{item.customerName}</h3>
 
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/70 tabular-nums">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#C9BEB2] tabular-nums">
                               <a
                                 href={`tel:${item.customerPhone.replace(/\s+/g, '')}`}
-                                className="inline-flex items-center gap-1 font-semibold text-[#E8761A] hover:underline"
+                                className="inline-flex items-center gap-1 font-semibold text-[#FF8A2B] hover:text-[#FFB86C] hover:underline"
                               >
                                 <Phone className="w-3.5 h-3.5" aria-hidden="true" />
                                 <span>{item.customerPhone}</span>
@@ -3089,29 +3140,32 @@ export function AdminDashboard({
                               <span>{item.pickupLocation}</span>
                             </div>
 
-                            <p className="text-xs text-white/65 tabular-nums pt-1">
+                            <p className="text-xs text-[#A89E96] tabular-nums pt-1">
                               Trip:{' '}
-                              <strong className="text-white">
+                              <strong className="text-[#FAF7F2]">
                                 {item.pickupDateTime.replace('T', ' ')}
                               </strong>{' '}
                               to{' '}
-                              <strong className="text-white">
+                              <strong className="text-[#FAF7F2]">
                                 {item.dropoffDateTime.replace('T', ' ')}
                               </strong>{' '}
                               ({item.estimatedHours} hrs · {item.includedKm} km included · Rent{' '}
-                              {formatINR(item.rentAmount ?? item.estimatedTotal)})
+                              <span className="text-[#FFB86C] font-semibold">
+                                {formatINR(item.rentAmount ?? item.estimatedTotal)}
+                              </span>
+                              )
                             </p>
 
                             {item.paymentStatus === 'paid' && item.razorpayPaymentId && (
-                              <div className="mt-2 bg-emerald-500/10 border border-emerald-400/25 rounded-xl px-3.5 py-2.5 text-xs space-y-1.5">
+                              <div className="mt-2 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <p className="text-emerald-200 font-medium tabular-nums">
                                     Razorpay Paid{' '}
-                                    <strong className="text-white">
+                                    <strong className="text-[#FAF7F2]">
                                       {formatINR(item.totalPaidAmount ?? item.estimatedTotal)}
                                     </strong>{' '}
                                     (Manager Rent:{' '}
-                                    <strong className="text-[#FACC15]">
+                                    <strong className="text-[#FFB86C]">
                                       {formatINR(item.rentAmount ?? item.estimatedTotal)}
                                     </strong>{' '}
                                     + Customer Fee:{' '}
@@ -3123,14 +3177,14 @@ export function AdminDashboard({
                                     onClick={() =>
                                       void handleVerifyRazorpayPayment(item.razorpayPaymentId!)
                                     }
-                                    className="px-2.5 py-1 text-[11px] font-semibold text-emerald-100 bg-emerald-600/40 hover:bg-emerald-600/60 rounded-lg cursor-pointer"
+                                    className="px-3 py-1 text-[11px] font-semibold text-emerald-100 bg-emerald-600/40 hover:bg-emerald-600/60 rounded-full cursor-pointer"
                                   >
                                     {verifyingPaymentId === item.razorpayPaymentId
                                       ? 'Checking Razorpay...'
                                       : 'Verify on Razorpay'}
                                   </button>
                                 </div>
-                                <p className="font-mono text-[11px] text-white/65">
+                                <p className="font-mono text-[11px] text-[#C9BEB2]">
                                   Payment ID: {item.razorpayPaymentId}
                                   {item.razorpayOrderId ? ` · Order: ${item.razorpayOrderId}` : ''}
                                 </p>
@@ -3151,12 +3205,12 @@ export function AdminDashboard({
                             )}
 
                             {item.notes && (
-                              <p className="text-xs text-white/65 pt-1">
+                              <p className="text-xs text-[#A89E96] pt-1">
                                 Customer note: {item.notes}
                               </p>
                             )}
                             {item.adminNotes && !isEditing && (
-                              <p className="text-xs text-white/85 bg-white/5 border border-white/10 rounded-lg px-3 py-2 mt-2">
+                              <p className="text-xs text-[#E7DED4] bg-[#0B0806] border border-[#FF8A2B]/18 rounded-xl px-3 py-2 mt-2">
                                 Manager note: {item.adminNotes}
                               </p>
                             )}
@@ -3171,14 +3225,14 @@ export function AdminDashboard({
                                   setDraftStatus(item.status);
                                   setDraftAdminNotes(item.adminNotes || '');
                                 }}
-                                className="px-3.5 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/15 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+                                className="btn-obsidian-pill px-4 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer"
                               >
                                 Update Status &amp; Notes
                               </button>
                             ) : (
-                              <div className="w-full lg:w-80 bg-[#1e1e1e] border border-white/15 rounded-xl p-4 space-y-3">
+                              <div className="w-full lg:w-80 bg-[#0D0A08] border border-[#FF8A2B]/30 rounded-2xl p-4 space-y-3">
                                 <div>
-                                  <label className="block text-xs font-semibold text-white/75 mb-1">
+                                  <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                                     Booking Status
                                   </label>
                                   <select
@@ -3186,17 +3240,17 @@ export function AdminDashboard({
                                     onChange={(e) =>
                                       setDraftStatus(e.target.value as EnquiryStatus)
                                     }
-                                    className="w-full h-9 px-2.5 text-xs text-white bg-[#2a2a2a] border border-white/15 rounded-lg"
+                                    className="obsidian-input w-full h-9 px-2.5 text-xs rounded-xl"
                                   >
                                     {STATUS_OPTIONS.map((opt) => (
-                                      <option key={opt} value={opt}>
+                                      <option key={opt} value={opt} className="bg-[#120D0A] text-[#FAF7F2]">
                                         {STATUS_LABELS[opt]}
                                       </option>
                                     ))}
                                   </select>
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-semibold text-white/75 mb-1">
+                                  <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                                     Internal Manager Notes
                                   </label>
                                   <textarea
@@ -3205,14 +3259,14 @@ export function AdminDashboard({
                                     onChange={(e) => setDraftAdminNotes(e.target.value)}
                                     maxLength={500}
                                     placeholder="Payment verified, handover time, documents checked..."
-                                    className="w-full p-2.5 text-xs text-white placeholder:text-white/35 bg-white/5 border border-white/15 rounded-lg"
+                                    className="obsidian-input w-full p-2.5 text-xs rounded-xl"
                                   />
                                 </div>
                                 <div className="flex items-center justify-end gap-2">
                                   <button
                                     type="button"
                                     onClick={() => setEditingEnquiryId(null)}
-                                    className="px-3 py-1.5 text-xs font-medium text-white/60 hover:text-white cursor-pointer"
+                                    className="px-3 py-1.5 text-xs font-medium text-[#A89E96] hover:text-[#FAF7F2] cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -3220,7 +3274,7 @@ export function AdminDashboard({
                                     type="button"
                                     disabled={savingEnquiry}
                                     onClick={() => void handleSaveEnquiryUpdate(item)}
-                                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#E8761A] hover:bg-[#d46710] rounded-lg whitespace-nowrap cursor-pointer"
+                                    className="btn-amber-pill px-4 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer"
                                   >
                                     {savingEnquiry ? 'Saving...' : 'Save Changes'}
                                   </button>

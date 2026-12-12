@@ -10,6 +10,7 @@ import {
   Phone,
   X,
 } from 'lucide-react';
+import { BrandPreloader } from './components/BrandPreloader';
 import {
   COMPLIANCE_ROUTES,
   CompliancePage,
@@ -21,6 +22,7 @@ import { GunaLogoMark } from './components/GunaBrandMark';
 import { HeroShowcase } from './components/HeroShowcase';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
+import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT, StaggerReveal } from './components/ScrollReveal';
 import {
   BUSINESS_INFO,
   CONFIRMED_FLEET_PRESETS,
@@ -78,6 +80,7 @@ export default function App() {
   const [routeHash, setRouteHash] = useState<string>(() => window.location.hash || '');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [navTheme, setNavTheme] = useState<'dark' | 'light'>('dark');
 
   const [vehicles, setVehicles] = useState<VehicleRecord[]>(CONFIRMED_FLEET_PRESETS);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
@@ -104,15 +107,32 @@ export default function App() {
     };
     window.addEventListener('popstate', syncLocation);
     window.addEventListener('hashchange', syncLocation);
-    const onScroll = () => setIsScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+
+    const updateNavFromScroll = () => {
+      setIsScrolled(window.scrollY > 32);
+      const themedBlocks = document.querySelectorAll<HTMLElement>('[data-nav-theme]');
+      const probeY = 56;
+      let detected: 'dark' | 'light' = 'dark';
+      for (const block of themedBlocks) {
+        const rect = block.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom > probeY) {
+          detected = block.dataset.navTheme === 'light' ? 'light' : 'dark';
+          break;
+        }
+      }
+      setNavTheme(detected);
+    };
+
+    updateNavFromScroll();
+    window.addEventListener('scroll', updateNavFromScroll, { passive: true });
+    window.addEventListener('resize', updateNavFromScroll, { passive: true });
     return () => {
       window.removeEventListener('popstate', syncLocation);
       window.removeEventListener('hashchange', syncLocation);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', updateNavFromScroll);
+      window.removeEventListener('resize', updateNavFromScroll);
     };
-  }, []);
+  }, [routePath, routeHash]);
 
   useEffect(() => {
     const cleanPath = routePath === '/' ? '/' : routePath.replace(/\/+$/, '');
@@ -212,7 +232,7 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#0b0b0d] text-zinc-300 flex items-center justify-center text-sm">
+          <div className="min-h-screen bg-[#050403] text-[#A89E96] flex items-center justify-center text-sm">
             Loading GUNA Admin Portal...
           </div>
         }
@@ -237,71 +257,98 @@ export default function App() {
     navigate(path);
   }
 
+  const isLightNav = isScrolled && navTheme === 'light';
+
   return (
-    <div className="min-h-screen bg-[#0b0b0d] text-zinc-100">
-      {/* Top Bar Contract: strictly 3 zones separated by gap-8 */}
+    <div className="min-h-screen bg-[#050403] text-[#FAF7F2]">
+      {/* Non-blocking <1.2s Branded Initial Entrance Screen */}
+      <BrandPreloader />
+
+      {/* Adaptive Glass Pill Top Bar: strictly 3 zones separated by gap-8 */}
       <header
-        className={`fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${
-          isScrolled || mobileMenuOpen
-            ? 'bg-[#080b12]/92 backdrop-blur-md border-b border-white/10'
-            : 'bg-gradient-to-b from-[#060911]/85 via-[#060911]/35 to-transparent border-b border-transparent'
+        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
+          isScrolled ? 'px-3 sm:px-6 pt-3' : 'px-0 pt-0'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 h-20 flex items-center justify-between gap-8">
+        <div
+          className={`mx-auto transition-all duration-300 ${
+            isScrolled
+              ? `max-w-5xl rounded-full px-5 sm:px-6 h-16 ${
+                  isLightNav ? 'nav-pill-light' : 'nav-pill-dark'
+                }`
+              : `max-w-7xl px-6 sm:px-8 h-20 ${
+                  mobileMenuOpen
+                    ? 'bg-[#050403]/92 backdrop-blur-md border-b border-[#FF8A2B]/15'
+                    : 'bg-gradient-to-b from-[#050403]/85 via-[#050403]/35 to-transparent'
+                }`
+          } flex items-center justify-between gap-8`}
+        >
           {/* Zone 1: Single-element Official GUNA Logo Mark */}
           <a
             href="#top"
-            className="whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E5B869] rounded"
+            className="whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF8A2B] rounded-full"
             aria-label="GUNA Rent A Car Home"
           >
-            <GunaLogoMark inverted />
+            <GunaLogoMark inverted={!isLightNav} size={isScrolled ? 'sm' : 'md'} />
           </a>
 
           {/* Zone 2: 5 concise single-line nav links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-200/90"
+            className={`hidden md:flex items-center gap-7 text-sm font-medium transition-colors duration-200 ${
+              isLightNav ? 'text-[#2B2520]' : 'text-[#E7DED4]/85'
+            }`}
           >
             <a
               href="#fleet"
-              className="hover:text-[#FDE6B0] transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+              } transition-colors whitespace-nowrap shrink-0`}
             >
               Fleet
             </a>
             <a
               href="#rates"
-              className="hover:text-[#FDE6B0] transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+              } transition-colors whitespace-nowrap shrink-0`}
             >
               Rates & Terms
             </a>
             <a
               href="#destinations"
-              className="hover:text-[#FDE6B0] transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+              } transition-colors whitespace-nowrap shrink-0`}
             >
               Destinations
             </a>
             <a
               href="#how-it-works"
-              className="hover:text-[#FDE6B0] transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+              } transition-colors whitespace-nowrap shrink-0`}
             >
               How It Works
             </a>
             <a
               href="#contact"
-              className="hover:text-[#FDE6B0] transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+              } transition-colors whitespace-nowrap shrink-0`}
             >
               Contact
             </a>
           </nav>
 
-          {/* Zone 3: 1 primary CTA matching reference warm champagne-gold BOOK NOW button */}
+          {/* Zone 3: 1 primary CTA pill */}
           <div className="flex items-center gap-3 shrink-0">
             <motion.button
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => scrollToSection('fleet')}
-              className="hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-[#090b10] bg-gradient-to-r from-[#F0C97E] via-[#E5B45F] to-[#D49A42] hover:brightness-110 rounded-md shadow-[0_8px_24px_-6px_rgba(229,180,95,0.55)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="btn-amber-pill hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Now
             </motion.button>
@@ -310,7 +357,11 @@ export default function App() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden p-2 text-zinc-200 hover:text-white rounded-lg cursor-pointer"
+              className={`md:hidden p-2 rounded-lg cursor-pointer transition-colors ${
+                isLightNav
+                  ? 'text-[#16120F] hover:text-[#D95B0E]'
+                  : 'text-[#E7DED4] hover:text-[#FAF7F2]'
+              }`}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -324,29 +375,53 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.2 }}
-              className="md:hidden bg-[#0c0f17] border-t border-white/10 px-6 py-4 space-y-3"
+              className={`md:hidden mt-2 mx-auto max-w-5xl rounded-2xl px-6 py-4 space-y-3 border ${
+                isLightNav
+                  ? 'bg-white/96 backdrop-blur-md border-black/[0.08] text-[#16120F] shadow-xl'
+                  : 'bg-[#0C0907]/98 backdrop-blur-md border-[#FF8A2B]/18 text-[#E7DED4] shadow-2xl'
+              }`}
             >
-              <div className="flex flex-col space-y-2.5 text-sm font-medium text-zinc-200">
-                <a href="#fleet" onClick={() => setMobileMenuOpen(false)} className="py-1">
+              <div className="flex flex-col space-y-2.5 text-sm font-medium">
+                <a
+                  href="#fleet"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                >
                   Fleet
                 </a>
-                <a href="#rates" onClick={() => setMobileMenuOpen(false)} className="py-1">
+                <a
+                  href="#rates"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                >
                   Rates & Terms
                 </a>
-                <a href="#destinations" onClick={() => setMobileMenuOpen(false)} className="py-1">
+                <a
+                  href="#destinations"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                >
                   Destinations
                 </a>
-                <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="py-1">
+                <a
+                  href="#how-it-works"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                >
                   How It Works
                 </a>
-                <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">
+                <a
+                  href="#contact"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                >
                   Contact
                 </a>
               </div>
               <button
                 type="button"
                 onClick={() => scrollToSection('fleet')}
-                className="w-full py-2.5 text-xs font-bold uppercase tracking-[0.12em] text-[#090b10] bg-gradient-to-r from-[#F0C97E] via-[#E5B45F] to-[#D49A42] rounded-md transition-all"
+                className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide"
               >
                 Book Now
               </button>
@@ -375,58 +450,61 @@ export default function App() {
           onCheckAvailability={handleCheckAvailabilityFromTariff}
         />
 
-        {/* Popular Destinations from Trichy */}
-        <section id="destinations" className="py-20 bg-[#101013] border-b border-white/10">
-          <div className="max-w-7xl mx-auto px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-2xl mb-12"
-            >
-              <p className="text-xs sm:text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+        {/* Popular Destinations from Trichy — Crisp Light Bento Contrast */}
+        <section
+          id="destinations"
+          data-nav-theme="light"
+          className="relative py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-hidden"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[720px] h-[260px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,146,56,0.12)_0%,transparent_72%)] blur-2xl"
+          />
+          <div className="relative max-w-7xl mx-auto px-6">
+            <MaskedReveal className="max-w-2xl mx-auto text-center mb-14">
+              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2.5">
                 South India Road Trips
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                Popular self-drive routes starting from Trichy
+              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0B0908]">
+                Popular self-drive routes{' '}
+                <span className="text-[#766D66]">starting from Trichy</span>
               </h2>
-              <p className="mt-3 text-base text-zinc-400 leading-relaxed">
+              <p className="mt-4 text-base text-[#5A524C] leading-relaxed">
                 From hill-station hairpins to coastal temple towns, pick a destination below to
                 pre-fill your enquiry note.
               </p>
-            </motion.div>
+            </MaskedReveal>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {DESTINATIONS_FROM_TRICHY.map((route, idx) => (
                 <motion.article
                   key={route.name}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
+                  initial={{ opacity: 0, y: 22, scale: 0.985 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={SCROLL_VIEWPORT}
                   transition={{
-                    duration: 0.45,
+                    duration: 0.5,
                     delay: Math.min(idx * 0.06, 0.3),
-                    ease: [0.16, 1, 0.3, 1],
+                    ease: CHOREO_EASE,
                   }}
                   whileHover={{ y: -4 }}
-                  className="bg-[#16161b] border border-white/10 hover:border-[#E8761A]/50 rounded-2xl p-6 flex flex-col justify-between transition-colors"
+                  className="light-bento rounded-3xl p-6 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="text-lg font-bold text-white">{route.name}</h3>
-                      <span className="font-mono tabular-nums text-xs font-semibold text-[#FACC15]">
+                      <h3 className="text-lg font-bold text-[#0B0908]">{route.name}</h3>
+                      <span className="font-mono tabular-nums text-xs font-semibold text-[#D95B0E]">
                         ~{route.distanceKm} km
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1">
+                    <p className="text-xs text-[#766D66] mt-1">
                       {route.region} · {route.driveTime} drive
                     </p>
-                    <p className="mt-3 text-sm text-zinc-300 leading-relaxed">{route.highlight}</p>
+                    <p className="mt-3 text-sm text-[#4A433E] leading-relaxed">{route.highlight}</p>
                   </div>
 
-                  <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
-                    <span className="text-xs text-zinc-400 truncate">
+                  <div className="mt-5 pt-4 border-t border-black/[0.08] flex items-center justify-between gap-3">
+                    <span className="text-xs text-[#766D66] truncate">
                       Best fit: {route.recommendedFor}
                     </span>
                     <button
@@ -437,7 +515,7 @@ export default function App() {
                           `Trip to ${route.name} (~${route.distanceKm} km from Trichy)`,
                         )
                       }
-                      className="text-xs font-semibold text-[#E8761A] hover:text-[#FACC15] hover:underline whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="btn-light-pill px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Plan Route
                     </button>
@@ -448,86 +526,86 @@ export default function App() {
           </div>
         </section>
 
-        {/* How It Works & Testimonials */}
-        <section id="how-it-works" className="py-20 bg-[#0b0b0d] border-b border-white/10">
-          <div className="max-w-7xl mx-auto px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-2xl mb-12"
-            >
-              <p className="text-xs sm:text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+        {/* How It Works & Testimonials — Pitch Obsidian Stage */}
+        <section
+          id="how-it-works"
+          data-nav-theme="dark"
+          className="relative py-24 bg-[#050403] border-b border-white/[0.08] overflow-hidden"
+        >
+          <div
+            aria-hidden="true"
+            className="amber-diagonal-beam absolute -top-20 -left-32 w-[560px] h-[480px] opacity-35 mix-blend-screen"
+          />
+          <div className="relative z-10 max-w-7xl mx-auto px-6">
+            <MaskedReveal className="max-w-2xl mx-auto text-center mb-14">
+              <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2.5">
                 Simple Handover Process
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                Four clear steps from search to highway
+              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF7F2]">
+                Four clear steps{' '}
+                <span className="text-[#8F857D]">from search to highway</span>
               </h2>
-            </motion.div>
+            </MaskedReveal>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
               {HOW_IT_WORKS_STEPS.map((step, idx) => (
                 <motion.div
                   key={step.number}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
+                  initial={{ opacity: 0, y: 22, scale: 0.985 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={SCROLL_VIEWPORT}
                   transition={{
-                    duration: 0.45,
+                    duration: 0.5,
                     delay: idx * 0.07,
-                    ease: [0.16, 1, 0.3, 1],
+                    ease: CHOREO_EASE,
                   }}
-                  whileHover={{ y: -3 }}
-                  className="bg-[#141418] border border-white/10 hover:border-[#E8761A]/45 rounded-2xl p-6 transition-colors"
+                  whileHover={{ y: -4 }}
+                  className="obsidian-bento-glow rounded-3xl p-6 flex flex-col"
                 >
-                  <p className="font-mono tabular-nums text-sm font-bold text-[#E8761A] mb-3">
-                    {step.number}.
-                  </p>
-                  <h3 className="text-base font-bold text-white mb-2">{step.title}</h3>
-                  <p className="text-sm text-zinc-400 leading-relaxed">{step.description}</p>
+                  <div className="w-11 h-11 rounded-full bg-gradient-to-b from-[#FF9D42]/28 to-[#C94808]/12 border border-[#FF8A2B]/45 shadow-[0_0_24px_-4px_rgba(242,107,29,0.65)] flex items-center justify-center mb-5">
+                    <span className="font-mono tabular-nums text-xs font-bold text-[#FFB86C]">
+                      {step.number}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#FAF7F2] mb-2">{step.title}</h3>
+                  <p className="text-sm text-[#A89E96] leading-relaxed">{step.description}</p>
                 </motion.div>
               ))}
             </div>
 
             {/* Adjacent Customer Proof */}
-            <div className="pt-14 border-t border-white/10">
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                className="max-w-2xl mb-10"
-              >
-                <p className="text-xs sm:text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+            <div className="pt-16 border-t border-white/[0.08]">
+              <MaskedReveal className="max-w-2xl mx-auto text-center mb-12">
+                <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2">
                   Driver Feedback
                 </p>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  Trusted by families and travellers across Trichy
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#FAF7F2]">
+                  Trusted by families and travellers{' '}
+                  <span className="text-[#8F857D]">across Trichy</span>
                 </h2>
-              </motion.div>
+              </MaskedReveal>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {TESTIMONIALS.map((item, idx) => (
                   <motion.blockquote
                     key={item.name}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
+                    initial={{ opacity: 0, y: 22, scale: 0.985 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={SCROLL_VIEWPORT}
                     transition={{
-                      duration: 0.45,
+                      duration: 0.5,
                       delay: idx * 0.08,
-                      ease: [0.16, 1, 0.3, 1],
+                      ease: CHOREO_EASE,
                     }}
                     whileHover={{ y: -3 }}
-                    className="bg-[#141418] border border-white/10 rounded-2xl p-6 flex flex-col justify-between"
+                    className="obsidian-bento rounded-3xl p-6 flex flex-col justify-between"
                   >
-                    <p className="text-sm text-zinc-300 leading-relaxed">
+                    <p className="text-sm text-[#D6CBC0] leading-relaxed">
                       &ldquo;{item.quote}&rdquo;
                     </p>
-                    <footer className="mt-5 pt-4 border-t border-white/10">
-                      <p className="text-sm font-bold text-white">{item.name}</p>
-                      <p className="text-xs text-zinc-400 mt-0.5">{item.trip}</p>
+                    <footer className="mt-5 pt-4 border-t border-white/[0.08]">
+                      <p className="text-sm font-bold text-[#FAF7F2]">{item.name}</p>
+                      <p className="text-xs text-[#8F857D] mt-0.5">{item.trip}</p>
                     </footer>
                   </motion.blockquote>
                 ))}
@@ -536,273 +614,315 @@ export default function App() {
           </div>
         </section>
 
-        {/* FAQ Section */}
-        <section className="py-20 bg-[#101013] border-b border-white/10">
-          <div className="max-w-4xl mx-auto px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="mb-10"
-            >
-              <p className="text-xs sm:text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+        {/* FAQ Section — Crisp Light Individual Accordion Cards with Glowing Active Border */}
+        <section
+          data-nav-theme="light"
+          className="py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08]"
+        >
+          <div className="max-w-3xl mx-auto px-6">
+            <MaskedReveal className="text-center mb-12">
+              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2.5">
                 Common Questions
               </p>
-              <h2 className="text-3xl font-bold tracking-tight text-white">
-                Everything to know before pick-up
+              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0B0908]">
+                Everything to know{' '}
+                <span className="text-[#766D66]">before pick-up</span>
               </h2>
-            </motion.div>
+            </MaskedReveal>
 
-            <div className="divide-y divide-white/10 border-t border-b border-white/10">
+            <div className="space-y-3">
               {FAQ_ITEMS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
-                  <div key={faq.question}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                      aria-expanded={isOpen}
-                      className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                  <StaggerReveal key={faq.question} index={idx} stepDelay={0.05} maxDelay={0.28}>
+                    <div
+                      className={`rounded-2xl transition-all duration-250 ${
+                        isOpen
+                          ? 'light-faq-open'
+                          : 'bg-white border border-black/[0.09] hover:border-[#F26B1D]/45 shadow-[0_2px_10px_-6px_rgba(15,11,8,0.08)]'
+                      }`}
                     >
-                      <span className="text-base font-semibold text-zinc-100 group-hover:text-[#E8761A] transition-colors">
-                        {faq.question}
-                      </span>
-                      <ChevronDown
-                        className={`w-5 h-5 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#E8761A]' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {isOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.2 }}
-                          className="pb-5 pr-8 text-sm text-zinc-400 leading-relaxed"
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        aria-expanded={isOpen}
+                        className="w-full px-6 py-5 flex items-center justify-between gap-4 text-left cursor-pointer group"
+                      >
+                        <span
+                          className={`text-sm sm:text-base font-semibold transition-colors ${
+                            isOpen
+                              ? 'text-[#0B0908]'
+                              : 'text-[#1C1714] group-hover:text-[#D95B0E]'
+                          }`}
                         >
-                          {faq.answer}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                          {faq.question}
+                        </span>
+                        <ChevronDown
+                          className={`w-5 h-5 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[#E86614]' : 'text-[#766D66]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.24, ease: CHOREO_EASE }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-6 pb-5 pr-10 text-sm text-[#4A433E] leading-relaxed">
+                              {faq.answer}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </StaggerReveal>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* Contact Us Section */}
-        <section id="contact" className="py-20 bg-[#141418] text-white">
+        {/* Contact Us Section — Video-Style Obsidian Bottom Horizon Glow CTA Banner + Bento Contact Cards */}
+        <section
+          id="contact"
+          data-nav-theme="dark"
+          className="py-24 bg-[#050403] text-[#FAF7F2] overflow-hidden"
+        >
           <div className="max-w-7xl mx-auto px-6">
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-12 border-b border-white/10"
+              initial={{ opacity: 0, y: 24, scale: 0.985 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.62, ease: CHOREO_EASE }}
+              className="obsidian-horizon-cta rounded-3xl px-6 py-14 sm:px-12 sm:py-20 text-center"
             >
-              <div className="max-w-2xl">
-                <p className="text-sm font-semibold text-[#E8761A] tracking-wide mb-2">
+              <MaskedReveal className="max-w-2xl mx-auto">
+                <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-3">
                   Contact Us
                 </p>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF7F2]">
                   {BUSINESS_INFO.brandName}
                 </h2>
-                <p className="mt-1.5 text-sm font-medium text-zinc-300">
+                <p className="mt-2.5 text-sm font-medium text-[#D6CBC0]">
                   Operated by {BUSINESS_INFO.legalEntityName}
                 </p>
-                <p className="mt-2 text-base italic text-zinc-300">
+                <p className="mt-2 text-base italic text-[#C9BEB2]">
                   &ldquo;{BUSINESS_INFO.tagline}&rdquo;
                 </p>
-                <p className="mt-4 text-sm text-zinc-300">
-                  <span className="font-semibold text-white">{BUSINESS_INFO.managerName}</span>,{' '}
+                <p className="mt-4 text-sm text-[#E7DED4]">
+                  <span className="font-semibold text-[#FAF7F2]">{BUSINESS_INFO.managerName}</span>,{' '}
                   {BUSINESS_INFO.managerRole}
                 </p>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <motion.a
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.985 }}
-                  href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#E8761A] hover:bg-[#f0832a] rounded-xl shadow-[0_10px_25px_-8px_rgba(232,118,26,0.65)] transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Phone className="w-4 h-4" aria-hidden="true" />
-                  <span>Call Now</span>
-                </motion.a>
-                <motion.a
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.985 }}
-                  href={BUSINESS_INFO.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 hover:border-[#E8761A]/60 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <MessageCircle className="w-4 h-4 text-[#E8761A]" aria-hidden="true" />
-                  <span>WhatsApp</span>
-                </motion.a>
-                <motion.a
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.985 }}
-                  href={BUSINESS_INFO.googleMapsDirectionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 hover:border-[#E8761A]/60 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Navigation className="w-4 h-4 text-[#E8761A]" aria-hidden="true" />
-                  <span>Get Directions</span>
-                </motion.a>
-              </div>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <motion.a
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.985 }}
+                    href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+                    className="btn-amber-pill inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0"
+                  >
+                    <Phone className="w-4 h-4" aria-hidden="true" />
+                    <span>Call Now</span>
+                  </motion.a>
+                  <motion.a
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.985 }}
+                    href={BUSINESS_INFO.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-obsidian-pill inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0"
+                  >
+                    <MessageCircle className="w-4 h-4 text-[#FF8A2B]" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </motion.a>
+                  <motion.a
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.985 }}
+                    href={BUSINESS_INFO.googleMapsDirectionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-obsidian-pill inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0"
+                  >
+                    <Navigation className="w-4 h-4 text-[#FF8A2B]" aria-hidden="true" />
+                    <span>Get Directions</span>
+                  </motion.a>
+                </div>
+              </MaskedReveal>
             </motion.div>
 
             <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Phone Card */}
-              <motion.div
-                whileHover={{ y: -4 }}
-                className="group bg-[#1c1c22] border border-white/10 hover:border-[#E8761A]/60 rounded-2xl p-6 transition-colors"
-              >
-                <div className="w-11 h-11 rounded-xl bg-[#E8761A]/15 text-[#E8761A] flex items-center justify-center mb-5">
-                  <Phone className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <p className="text-xs font-medium text-zinc-400">Phone</p>
-                <p className="mt-1 text-sm text-zinc-300">
-                  {BUSINESS_INFO.managerName}, {BUSINESS_INFO.managerRole}
-                </p>
-                <div className="mt-4 flex flex-col gap-2 font-mono tabular-nums text-base font-semibold text-white">
-                  <a
-                    href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                    className="hover:text-[#E8761A] transition-colors w-fit"
-                  >
-                    {BUSINESS_INFO.phones[0]}
-                  </a>
-                  <a
-                    href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
-                    className="hover:text-[#E8761A] transition-colors w-fit"
-                  >
-                    {BUSINESS_INFO.phones[1]}
-                  </a>
-                </div>
-              </motion.div>
+              <StaggerReveal index={0}>
+                <motion.div
+                  whileHover={{ y: -4 }}
+                  className="group obsidian-bento-glow rounded-3xl p-6 h-full"
+                >
+                  <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
+                    <Phone className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-medium text-[#8F857D]">Phone</p>
+                  <p className="mt-1 text-sm text-[#C9BEB2]">
+                    {BUSINESS_INFO.managerName}, {BUSINESS_INFO.managerRole}
+                  </p>
+                  <div className="mt-4 flex flex-col gap-2 font-mono tabular-nums text-base font-semibold text-[#FAF7F2]">
+                    <a
+                      href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+                      className="hover:text-[#FFB86C] transition-colors w-fit"
+                    >
+                      {BUSINESS_INFO.phones[0]}
+                    </a>
+                    <a
+                      href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
+                      className="hover:text-[#FFB86C] transition-colors w-fit"
+                    >
+                      {BUSINESS_INFO.phones[1]}
+                    </a>
+                  </div>
+                </motion.div>
+              </StaggerReveal>
 
               {/* Email Card */}
-              <motion.div
-                whileHover={{ y: -4 }}
-                className="group bg-[#1c1c22] border border-white/10 hover:border-[#E8761A]/60 rounded-2xl p-6 transition-colors"
-              >
-                <div className="w-11 h-11 rounded-xl bg-[#E8761A]/15 text-[#E8761A] flex items-center justify-center mb-5">
-                  <Mail className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <p className="text-xs font-medium text-zinc-400">Email</p>
-                <p className="mt-1 text-sm text-zinc-300">{BUSINESS_INFO.fullLegalBrandName}</p>
-                <a
-                  href={`mailto:${BUSINESS_INFO.email}`}
-                  className="mt-4 inline-block text-base font-semibold text-white hover:text-[#E8761A] transition-colors break-all"
+              <StaggerReveal index={1}>
+                <motion.div
+                  whileHover={{ y: -4 }}
+                  className="group obsidian-bento-glow rounded-3xl p-6 h-full"
                 >
-                  {BUSINESS_INFO.email}
-                </a>
-              </motion.div>
+                  <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
+                    <Mail className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-medium text-[#8F857D]">Email</p>
+                  <p className="mt-1 text-sm text-[#C9BEB2]">{BUSINESS_INFO.fullLegalBrandName}</p>
+                  <a
+                    href={`mailto:${BUSINESS_INFO.email}`}
+                    className="mt-4 inline-block text-base font-semibold text-[#FAF7F2] hover:text-[#FFB86C] transition-colors break-all"
+                  >
+                    {BUSINESS_INFO.email}
+                  </a>
+                </motion.div>
+              </StaggerReveal>
 
               {/* Location Card */}
-              <motion.div
-                whileHover={{ y: -4 }}
-                className="group bg-[#1c1c22] border border-white/10 hover:border-[#E8761A]/60 rounded-2xl p-6 transition-colors flex flex-col justify-between"
-              >
-                <div>
-                  <div className="w-11 h-11 rounded-xl bg-[#E8761A]/15 text-[#E8761A] flex items-center justify-center mb-5">
-                    <MapPin className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <p className="text-xs font-medium text-zinc-400">Address</p>
-                  <p className="mt-2 text-base font-medium text-white leading-relaxed">
-                    {BUSINESS_INFO.address}
-                  </p>
-                </div>
-                <a
-                  href={BUSINESS_INFO.googleMapsDirectionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#E8761A] hover:text-[#FACC15] hover:underline w-fit transition-colors"
+              <StaggerReveal index={2}>
+                <motion.div
+                  whileHover={{ y: -4 }}
+                  className="group obsidian-bento-glow rounded-3xl p-6 h-full flex flex-col justify-between"
                 >
-                  <Navigation className="w-4 h-4" aria-hidden="true" />
-                  <span>Get Directions</span>
-                </a>
-              </motion.div>
+                  <div>
+                    <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
+                      <MapPin className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <p className="text-xs font-medium text-[#8F857D]">Address</p>
+                    <p className="mt-2 text-base font-medium text-[#FAF7F2] leading-relaxed">
+                      {BUSINESS_INFO.address}
+                    </p>
+                  </div>
+                  <a
+                    href={BUSINESS_INFO.googleMapsDirectionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#FF8A2B] hover:text-[#FFB86C] hover:underline w-fit transition-colors"
+                  >
+                    <Navigation className="w-4 h-4" aria-hidden="true" />
+                    <span>Get Directions</span>
+                  </a>
+                </motion.div>
+              </StaggerReveal>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="bg-[#09090b] text-zinc-300 border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-6 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/10">
+      {/* Glowing Warm-Amber Framed Footer Banner */}
+      <footer
+        data-nav-theme="dark"
+        className="bg-[#050403] text-[#C9BEB2] px-4 sm:px-6 pb-10 pt-2"
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={SCROLL_VIEWPORT}
+          transition={{ duration: 0.58, ease: CHOREO_EASE }}
+          className="max-w-7xl mx-auto obsidian-footer-banner rounded-3xl px-6 py-10 sm:px-10 sm:py-12"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/[0.12]">
             <div className="md:col-span-5">
-              <GunaLogoMark inverted />
-              <p className="mt-3 text-sm font-semibold text-white">
+              <GunaLogoMark inverted size="lg" />
+              <p className="mt-3 text-sm font-semibold text-[#FAF7F2]">
                 {BUSINESS_INFO.fullLegalBrandName}
               </p>
-              <p className="mt-1 text-sm italic text-zinc-400">
+              <p className="mt-1 text-sm italic text-[#D6CBC0]">
                 &ldquo;{BUSINESS_INFO.tagline}&rdquo;
               </p>
-              <p className="mt-3 text-xs text-zinc-400">
+              <p className="mt-3 text-xs text-[#C9BEB2]">
                 {BUSINESS_INFO.managerName}, {BUSINESS_INFO.managerRole}
               </p>
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('fleet')}
+                  className="btn-amber-pill inline-flex items-center justify-center px-5 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  Book Now
+                </button>
+              </div>
             </div>
 
             <div className="md:col-span-4 space-y-2.5 text-sm">
               <div className="flex items-start gap-2.5">
-                <Phone className="w-4 h-4 text-[#E8761A] mt-0.5 shrink-0" aria-hidden="true" />
-                <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-white">
+                <Phone className="w-4 h-4 text-[#FFB86C] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-[#FAF7F2]">
                   <a
                     href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                    className="hover:text-[#E8761A] transition-colors"
+                    className="hover:text-[#FFB86C] transition-colors"
                   >
                     {BUSINESS_INFO.phones[0]}
                   </a>
-                  <span className="text-zinc-600">·</span>
+                  <span className="text-white/35">·</span>
                   <a
                     href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
-                    className="hover:text-[#E8761A] transition-colors"
+                    className="hover:text-[#FFB86C] transition-colors"
                   >
                     {BUSINESS_INFO.phones[1]}
                   </a>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Mail className="w-4 h-4 text-[#E8761A] mt-0.5 shrink-0" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#FFB86C] mt-0.5 shrink-0" aria-hidden="true" />
                 <a
                   href={`mailto:${BUSINESS_INFO.email}`}
-                  className="text-zinc-300 hover:text-[#E8761A] transition-colors break-all"
+                  className="text-[#E7DED4] hover:text-[#FFB86C] transition-colors break-all"
                 >
                   {BUSINESS_INFO.email}
                 </a>
               </div>
               <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-[#E8761A] mt-0.5 shrink-0" aria-hidden="true" />
-                <p className="text-zinc-400 leading-relaxed">{BUSINESS_INFO.address}</p>
+                <MapPin className="w-4 h-4 text-[#FFB86C] mt-0.5 shrink-0" aria-hidden="true" />
+                <p className="text-[#D6CBC0] leading-relaxed">{BUSINESS_INFO.address}</p>
               </div>
             </div>
 
-            <div className="md:col-span-3 flex flex-wrap md:flex-col md:items-end gap-x-6 gap-y-2 text-sm text-zinc-300">
-              <a href="#fleet" className="hover:text-[#E8761A] transition-colors">
+            <div className="md:col-span-3 flex flex-wrap md:flex-col md:items-end gap-x-6 gap-y-2 text-sm text-[#E7DED4]">
+              <a href="#fleet" className="hover:text-[#FFB86C] transition-colors">
                 Search Cars
               </a>
-              <a href="#rates" className="hover:text-[#E8761A] transition-colors">
+              <a href="#rates" className="hover:text-[#FFB86C] transition-colors">
                 Rates & Terms
               </a>
-              <a href="#destinations" className="hover:text-[#E8761A] transition-colors">
+              <a href="#destinations" className="hover:text-[#FFB86C] transition-colors">
                 Destinations
               </a>
-              <a href="#contact" className="hover:text-[#E8761A] transition-colors">
+              <a href="#contact" className="hover:text-[#FFB86C] transition-colors">
                 Contact
               </a>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-zinc-500">
+          <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#A89E96]">
             <p>
               © {new Date().getFullYear()} {BUSINESS_INFO.fullLegalBrandName}. All rights reserved.
             </p>
@@ -810,46 +930,46 @@ export default function App() {
               <a
                 href={COMPLIANCE_ROUTES.about}
                 onClick={(e) => handleInternalLinkClick(e, COMPLIANCE_ROUTES.about)}
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 About Us
               </a>
               <a
                 href={COMPLIANCE_ROUTES.privacy}
                 onClick={(e) => handleInternalLinkClick(e, COMPLIANCE_ROUTES.privacy)}
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 Privacy Policy
               </a>
               <a
                 href={COMPLIANCE_ROUTES.refund}
                 onClick={(e) => handleInternalLinkClick(e, COMPLIANCE_ROUTES.refund)}
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 Refund &amp; Cancellation
               </a>
               <a
                 href={COMPLIANCE_ROUTES.terms}
                 onClick={(e) => handleInternalLinkClick(e, COMPLIANCE_ROUTES.terms)}
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 Terms &amp; Conditions
               </a>
               <button
                 type="button"
                 onClick={() => setActivePolicy('terms')}
-                className="text-zinc-400 hover:text-[#E8761A] transition-colors cursor-pointer"
+                className="text-[#D6CBC0] hover:text-[#FFB86C] transition-colors cursor-pointer"
               >
                 Quick Policy View
               </button>
-              <span className="text-zinc-700" aria-hidden="true">
+              <span className="text-white/25" aria-hidden="true">
                 |
               </span>
               <a
                 href={BUSINESS_INFO.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 WhatsApp
               </a>
@@ -857,13 +977,13 @@ export default function App() {
                 href={BUSINESS_INFO.googleMapsDirectionsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[#E8761A] transition-colors"
+                className="hover:text-[#FFB86C] transition-colors"
               >
                 Get Directions
               </a>
             </div>
           </div>
-        </div>
+        </motion.div>
       </footer>
 
       <FloatingAiAssistant onGoToBooking={() => scrollToSection('fleet')} />

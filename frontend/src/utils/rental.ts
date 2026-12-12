@@ -83,6 +83,29 @@ export function matchesSeaterFilter(vehicle: VehicleRecord, seater: SeaterFilter
   return !isSevenSeater;
 }
 
+export function getFallbackStudioPhotoForVehicle(
+  vehicle: Pick<VehicleRecord, 'category' | 'model'>,
+): string {
+  const modelLower = (vehicle.model || '').toLowerCase();
+  if (modelLower.includes('dzire') || vehicle.category === 'Sedan') {
+    return '/src/assets/images/premium_sedan_1797002701922.jpg';
+  }
+  if (modelLower.includes('baleno') || vehicle.category === 'Hatchback') {
+    return '/src/assets/images/premium_hatchback_1797002702452.jpg';
+  }
+  if (modelLower.includes('bolero') || vehicle.category === '7-Seater SUV') {
+    return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
+  }
+  if (
+    modelLower.includes('ertiga') ||
+    modelLower.includes('triber') ||
+    vehicle.category === '7-Seater MPV'
+  ) {
+    return '/src/assets/images/premium_family_mpv_1797002704214.jpg';
+  }
+  return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
+}
+
 export function getDisplayPhotoForVehicle(vehicle: VehicleRecord): string {
   if (vehicle.primaryPhotoUrl) {
     // Map legacy light-studio preset paths cleanly to our upgraded dark luxury studio photography
@@ -104,14 +127,7 @@ export function getDisplayPhotoForVehicle(vehicle: VehicleRecord): string {
     return resolveBackendAssetUrl(vehicle.primaryPhotoUrl);
   }
 
-  if (vehicle.category === 'Sedan') return '/src/assets/images/premium_sedan_1797002701922.jpg';
-  if (vehicle.category === 'Hatchback')
-    return '/src/assets/images/premium_hatchback_1797002702452.jpg';
-  if (vehicle.category === '7-Seater SUV')
-    return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
-  if (vehicle.category === '7-Seater MPV')
-    return '/src/assets/images/premium_family_mpv_1797002704214.jpg';
-  return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
+  return getFallbackStudioPhotoForVehicle(vehicle);
 }
 
 export function calculateRentalEstimate(
