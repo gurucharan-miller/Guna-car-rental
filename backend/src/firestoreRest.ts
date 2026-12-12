@@ -1,10 +1,10 @@
-import { CONFIRMED_FLEET_PRESETS } from '../src/data/fleetPresets.ts';
+import { CONFIRMED_FLEET_PRESETS } from './shared/fleetPresets.ts';
 import type {
   EnquirySource,
   PaymentStatus,
   VehicleAvailabilityStatus,
   VehicleRecord,
-} from '../src/types/rental.ts';
+} from './shared/types.ts';
 
 export interface ServerFirebaseConfig {
   apiKey: string;

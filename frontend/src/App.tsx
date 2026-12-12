@@ -29,6 +29,7 @@ import {
   PICKUP_LOCATIONS,
   TESTIMONIALS,
 } from './data/fleetPresets';
+import { apiUrl } from './lib/api';
 import type { CarSearchCriteria, VehicleRecord } from './types/rental';
 import { getDefaultDateTimeRange } from './utils/rental';
 
@@ -158,7 +159,7 @@ export default function App() {
 
   const loadPublishedFleet = useCallback(async () => {
     try {
-      const response = await fetch('/api/vehicles');
+      const response = await fetch(apiUrl('/api/vehicles'));
       if (!response.ok) {
         setVehicles(CONFIRMED_FLEET_PRESETS);
         return;

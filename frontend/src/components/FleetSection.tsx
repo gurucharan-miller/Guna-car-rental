@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 import { BUSINESS_INFO, PICKUP_LOCATIONS } from '../data/fleetPresets';
+import { apiUrl } from '../lib/api';
 import type {
   CarSearchCriteria,
   PaymentGatewayConfig,
@@ -198,7 +199,7 @@ export function FleetSection({
 
   useEffect(() => {
     let active = true;
-    void fetch('/api/payments/config')
+    void fetch(apiUrl('/api/payments/config'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PaymentGatewayConfig | null) => {
         if (active && data && typeof data.feePercent === 'number') {
@@ -376,7 +377,7 @@ export function FleetSection({
         return;
       }
 
-      const orderRes = await fetch('/api/payments/create-order', {
+      const orderRes = await fetch(apiUrl('/api/payments/create-order'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -443,7 +444,7 @@ export function FleetSection({
         handler: (rzpResponse: RazorpayHandlerResponse) => {
           void (async () => {
             try {
-              const verifyRes = await fetch('/api/payments/verify', {
+              const verifyRes = await fetch(apiUrl('/api/payments/verify'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(rzpResponse),
@@ -532,7 +533,7 @@ export function FleetSection({
 
     setSubmitting(true);
     try {
-      const response = await fetch('/api/enquiries', {
+      const response = await fetch(apiUrl('/api/enquiries'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

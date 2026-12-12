@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
-import type { PaymentGatewayConfig, RentPackage, SeaterFilter } from '../src/types/rental.ts';
+import type { PaymentGatewayConfig, RentPackage, SeaterFilter } from './shared/types.ts';
 import {
   calculatePaymentBreakdown,
   DEFAULT_RAZORPAY_FEE_PERCENT,
-} from '../src/utils/rental.ts';
+} from './shared/rental.ts';
 
 export interface PendingRazorpayOrder {
   orderId: string;

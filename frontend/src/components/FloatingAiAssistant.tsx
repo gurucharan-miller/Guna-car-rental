@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/fleetPresets';
+import { apiUrl } from '../lib/api';
 import { formatINR } from '../utils/rental';
 
 interface SavedEnquiryCardData {
@@ -103,7 +104,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
         .filter((m) => m.id !== 'welcome')
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch('/api/ai/car-assistant', {
+      const res = await fetch(apiUrl('/api/ai/car-assistant'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

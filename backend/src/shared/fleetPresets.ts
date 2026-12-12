@@ -1,0 +1,388 @@
+import type { DestinationRoute, VehicleRecord } from './types.ts';
+
+export const BUSINESS_INFO = {
+  brandName: 'GUNA Rent A Car',
+  legalEntityName: 'Guna Self-Driving Car Rental Service LLP',
+  fullLegalBrandName: 'GUNA Rent A Car (operated by Guna Self-Driving Car Rental Service LLP)',
+  shortName: 'GUNA',
+  tagline: 'Rent a Car – Drive it! Like you own it!!',
+  managerName: 'Vijay',
+  managerRole: 'General Manager',
+  phones: ['95976 83160', '98424 07150'],
+  phoneLinks: ['+919597683160', '+919842407150'],
+  whatsappUrl: 'https://wa.me/919597683160',
+  email: 'gunaselfdrive@gmail.com',
+  address: 'No. 305, Keelavayalur, Somarasampettai, Tiruchirappalli - 620102, Tamil Nadu',
+  googleMapsDirectionsUrl:
+    'https://www.google.com/maps/search/?api=1&query=No.+305,+Keelavayalur,+Somarasampettai,+Tiruchirappalli+-+620102,+Tamil+Nadu',
+  heroImage: '/src/assets/images/hero_night_drive_suv_1797003891104.jpg',
+};
+
+export const PICKUP_LOCATIONS = [
+  'Tiruchirappalli — No. 305, Keelavayalur, Somarasampettai (620102)',
+  'Trichy International Airport (TRZ)',
+  'Trichy Central Bus Stand',
+  'Trichy Railway Junction',
+  'Srirangam, Trichy',
+  'Thillai Nagar, Trichy',
+  'Chennai',
+  'Bengaluru',
+  'Hyderabad',
+  'Mumbai',
+];
+
+export const EXTRA_HOUR_RATE = 400;
+export const INCLUDED_KM_PER_DAY = 300;
+
+export const FLEET_IMAGE_PRESETS = [
+  {
+    label: 'Nissan Magnite (Premium Studio)',
+    url: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+    category: 'exterior' as const,
+  },
+  {
+    label: 'Maruti Suzuki Fronx (Premium Studio)',
+    url: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+    category: 'exterior' as const,
+  },
+  {
+    label: 'Maruti Suzuki Baleno (Premium Studio)',
+    url: '/src/assets/images/premium_hatchback_1797002702452.jpg',
+    category: 'exterior' as const,
+  },
+  {
+    label: 'Maruti Suzuki Dzire (Premium Studio)',
+    url: '/src/assets/images/premium_sedan_1797002701922.jpg',
+    category: 'exterior' as const,
+  },
+  {
+    label: 'Maruti Suzuki Ertiga / Triber (Premium Studio)',
+    url: '/src/assets/images/premium_family_mpv_1797002704214.jpg',
+    category: 'exterior' as const,
+  },
+  {
+    label: 'Mahindra Bolero (Premium Studio)',
+    url: '/src/assets/images/premium_seven_suv_1797002705184.jpg',
+    category: 'exterior' as const,
+  },
+];
+
+// Strictly based on the owner-supplied rate card and confirmed seating facts.
+// Seating for Magnite, Fronx, Baleno, and Dzire plus transmission/fuel are left as
+// Pending Confirmation (0 / 'Pending Confirmation') until updated by the admin.
+export const CONFIRMED_FLEET_PRESETS: VehicleRecord[] = [
+  {
+    id: 'nissan-magnite',
+    make: 'Nissan',
+    model: 'Magnite',
+    category: 'Compact SUV',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 2000,
+    mileageMinKmpl: 18,
+    mileageMaxKmpl: 20,
+    includedKmPer24Hours: 300,
+    excessKmRate: 6,
+    extraHourRate: 400,
+    seatingCapacity: 0,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'City-friendly compact crossover with high ground clearance for Tamil Nadu highways.',
+  },
+  {
+    id: 'maruti-suzuki-fronx',
+    make: 'Maruti Suzuki',
+    model: 'Fronx',
+    category: 'Compact SUV',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 2500,
+    mileageMinKmpl: 20,
+    mileageMaxKmpl: 22,
+    includedKmPer24Hours: 300,
+    excessKmRate: 7,
+    extraHourRate: 400,
+    seatingCapacity: 0,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_compact_suv_1797002700209.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Refined coupe-style crossover built for brisk intercity and hill-station drives.',
+  },
+  {
+    id: 'maruti-suzuki-baleno',
+    make: 'Maruti Suzuki',
+    model: 'Baleno',
+    category: 'Hatchback',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 2800,
+    mileageMinKmpl: 22,
+    mileageMaxKmpl: 24,
+    includedKmPer24Hours: 300,
+    excessKmRate: 8,
+    extraHourRate: 400,
+    seatingCapacity: 0,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_hatchback_1797002702452.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_hatchback_1797002702452.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Spacious premium hatchback delivering strong fuel efficiency on long routes.',
+  },
+  {
+    id: 'maruti-suzuki-dzire',
+    make: 'Maruti Suzuki',
+    model: 'Dzire',
+    category: 'Sedan',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 2800,
+    mileageMinKmpl: 22,
+    mileageMaxKmpl: 24,
+    includedKmPer24Hours: 300,
+    excessKmRate: 8,
+    extraHourRate: 400,
+    seatingCapacity: 0,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_sedan_1797002701922.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_sedan_1797002701922.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Comfortable three-box sedan with generous boot capacity for airport and business trips.',
+  },
+  {
+    id: 'renault-triber',
+    make: 'Renault',
+    model: 'Triber',
+    category: '7-Seater MPV',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 2500,
+    mileageMinKmpl: 15,
+    mileageMaxKmpl: 18,
+    includedKmPer24Hours: 300,
+    excessKmRate: 7,
+    extraHourRate: 400,
+    seatingCapacity: 7,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_family_mpv_1797002704214.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_family_mpv_1797002704214.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Confirmed 7-seater modular family car balancing compact footprint with extra seats.',
+  },
+  {
+    id: 'maruti-suzuki-ertiga',
+    make: 'Maruti Suzuki',
+    model: 'Ertiga',
+    category: '7-Seater MPV',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 3500,
+    mileageMinKmpl: 15,
+    mileageMaxKmpl: 18,
+    includedKmPer24Hours: 300,
+    excessKmRate: 8,
+    extraHourRate: 400,
+    seatingCapacity: 7,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_family_mpv_1797002704214.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_family_mpv_1797002704214.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Confirmed 7-seater family MPV suited for temple circuits, weddings, and outstation holidays.',
+  },
+  {
+    id: 'mahindra-bolero',
+    make: 'Mahindra',
+    model: 'Bolero',
+    category: '7-Seater SUV',
+    pickupLocation: PICKUP_LOCATIONS[0],
+    ratePer24Hours: 3500,
+    mileageMinKmpl: 15,
+    mileageMaxKmpl: 18,
+    includedKmPer24Hours: 300,
+    excessKmRate: 8,
+    extraHourRate: 400,
+    seatingCapacity: 7,
+    transmission: 'Pending Confirmation',
+    fuelType: 'Pending Confirmation',
+    published: true,
+    primaryPhotoUrl: '/src/assets/images/premium_seven_suv_1797002705184.jpg',
+    photos: [
+      {
+        url: '/src/assets/images/premium_seven_suv_1797002705184.jpg',
+        category: 'exterior',
+        isPrimary: true,
+      },
+    ],
+    notes: 'Confirmed 7-seater rugged utility SUV engineered for ghat roads and rural routes.',
+  },
+];
+
+export const DESTINATIONS_FROM_TRICHY: DestinationRoute[] = [
+  {
+    name: 'Kodaikanal',
+    region: 'Dindigul Hills, Tamil Nadu',
+    distanceKm: 200,
+    driveTime: '4 hr 15 min',
+    recommendedFor: 'Fronx · Ertiga · Bolero',
+    highlight: 'Cool pine forests and ghat hairpins for a weekend self-drive escape.',
+  },
+  {
+    name: 'Thanjavur & Kumbakonam',
+    region: 'Cauvery Delta Circuit',
+    distanceKm: 95,
+    driveTime: '2 hr 00 min',
+    recommendedFor: 'Magnite · Baleno · Dzire',
+    highlight: 'Chola temples and heritage towns comfortably within the 300 km daily allowance.',
+  },
+  {
+    name: 'Rameswaram & Dhanushkodi',
+    region: 'Pamban Coastline',
+    distanceKm: 230,
+    driveTime: '4 hr 30 min',
+    recommendedFor: 'Ertiga · Triber · Bolero',
+    highlight: 'Iconic sea-bridge crossing and family pilgrimage route from Trichy.',
+  },
+  {
+    name: 'Ooty & Coonoor',
+    region: 'Nilgiris Highlands',
+    distanceKm: 295,
+    driveTime: '6 hr 30 min',
+    recommendedFor: 'Fronx · Ertiga · Bolero',
+    highlight: 'Scenic tea estates and hill highways best enjoyed at your own schedule.',
+  },
+  {
+    name: 'Puducherry',
+    region: 'Coromandel Coast',
+    distanceKm: 215,
+    driveTime: '4 hr 00 min',
+    recommendedFor: 'Baleno · Dzire · Magnite',
+    highlight: 'Smooth NH38 & East Coast drive for relaxed coastal getaways.',
+  },
+  {
+    name: 'Munnar',
+    region: 'Western Ghats, Kerala',
+    distanceKm: 265,
+    driveTime: '6 hr 00 min',
+    recommendedFor: 'Ertiga · Bolero · Fronx',
+    highlight: 'Misty mountain ridges and winding valley roads with 7-seater comfort.',
+  },
+];
+
+export const RENTAL_TERMS = {
+  pricingAndBilling: [
+    'Rental period: 24 hours with 300 kms included.',
+    'After 300 kms (Per km): Magnite ₹6/km · Fronx ₹7/km · Baleno ₹8/km · Dzire ₹8/km · Triber ₹7/km · Ertiga ₹8/km · Bolero ₹8/km.',
+    'Mileage: Magnite 18 to 20 km/L · Fronx 20 to 22 km/L · Baleno 22 to 24 km/L · Dzire 22 to 24 km/L · Triber 15 to 18 km/L · Ertiga 15 to 18 km/L · Bolero 15 to 18 km/L.',
+    'Tariffs may vary by vehicle model, rental duration, and festival periods.',
+    'FASTag toll charges incurred during the trip are settled at vehicle return.',
+  ],
+  bookingAndCancellation: [
+    'Full trip payment is required for pre-booking before vehicle delivery; partial advance payments are not accepted.',
+    'Cancellations requested 24+ hours before scheduled pickup qualify for a 100% rental fare refund (excluding non-refundable payment gateway processing fees) or free rescheduling.',
+    'Cancellations within 24 hours of scheduled pickup qualify for up to a 50% rental fare refund, subject to policy verification by Manager Vijay.',
+    'Approved online refunds are processed back to the original Razorpay payment method within 5–7 working days.',
+  ],
+  documentsAndDeposit: [
+    'Original Aadhaar card must be presented at vehicle delivery.',
+    'Original Driving Licence or Passport must be presented at delivery.',
+    'One signed cheque leaf is required at handover.',
+    'Offline refundable security guarantee: either a two-wheeler or a ₹10,000 refundable deposit collected at delivery and returned immediately upon safe vehicle handover after FASTag and excess-km settlement.',
+  ],
+  responsibilityAndUsage: [
+    'Customers are responsible for accidents and any internal or external vehicle damage during the rental period.',
+    'Customers are responsible for vehicle recovery costs and for damage occurring while the vehicle is idle.',
+    'Illegal or criminal use of any GUNA rental vehicle is strictly prohibited.',
+  ],
+};
+
+export const TESTIMONIALS = [
+  {
+    name: 'Karthik Subramanian',
+    trip: 'Trichy to Kodaikanal · 3 Days · Maruti Suzuki Ertiga',
+    quote:
+      'Picked up the Ertiga near Somarasampettai for our family trip to Kodaikanal. The 24-hour rate, 300 km daily limit, and ₹8/km extra distance rate matched the rate sheet exactly, and FASTag settlement at return took five minutes.',
+  },
+  {
+    name: 'Priya Venkatesh',
+    trip: 'Trichy to Thanjavur & Velankanni · 2 Days · Maruti Suzuki Baleno',
+    quote:
+      'Vijay explained the required documents clearly before we arrived, so handover was smooth and quick. Great 22–24 km/L mileage and having our own schedule made visiting multiple temples effortless.',
+  },
+  {
+    name: 'Aravindhan Natarajan',
+    trip: 'Trichy Airport Pickup to Madurai · 2 Days · Nissan Magnite',
+    quote:
+      'Clean cabin, predictable ₹2,000/24-hour pricing, 300 km included per day, and transparent ₹6/km excess distance billing. Honest local self-drive service in Trichy.',
+  },
+];
+
+export const FAQ_ITEMS = [
+  {
+    question: 'What original documents and deposit are needed at vehicle delivery?',
+    answer:
+      'At handover, please bring your original Aadhaar card, original driving licence or passport, a signed cheque leaf, and either a two-wheeler or a ₹10,000 security deposit.',
+  },
+  {
+    question: 'How is the 24-hour rental period and 300 km limit calculated?',
+    answer:
+      'Each standard rental period is 24 hours and includes 300 kms. After 300 kms, per-km charges are: Magnite ₹6/km, Fronx ₹7/km, Baleno ₹8/km, Dzire ₹8/km, Triber ₹7/km, Ertiga ₹8/km, and Bolero ₹8/km.',
+  },
+  {
+    question: 'What mileage can I expect from each car model?',
+    answer:
+      'Expected mileage ranges are: Magnite 18 to 20 km/L, Fronx 20 to 22 km/L, Baleno 22 to 24 km/L, Dzire 22 to 24 km/L, and Triber, Ertiga, and Bolero 15 to 18 km/L.',
+  },
+  {
+    question: 'Can I reserve a vehicle with a partial advance?',
+    answer:
+      'No. Full payment is required for pre-booking and the complete trip amount is due before vehicle delivery. Partial advance payments are not accepted.',
+  },
+  {
+    question: 'What is the cancellation and refund policy?',
+    answer:
+      'Cancellations 24+ hours before pickup qualify for a full rental fare refund (excluding non-refundable gateway fees) or free rescheduling. Cancellations within 24 hours of pickup qualify for up to a 50% rental fare refund. Approved Razorpay refunds take 5–7 working days back to the original payment source, and offline security deposits (₹10,000 or two-wheeler) are returned immediately at vehicle handover. Call Vijay on 95976 83160 for assistance.',
+  },
+  {
+    question: 'How are FASTag toll charges handled?',
+    answer:
+      'All FASTag toll usage during your self-drive journey is tallied and settled transparently when you return the vehicle.',
+  },
+];

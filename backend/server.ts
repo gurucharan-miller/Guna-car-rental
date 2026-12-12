@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import QRCode from 'qrcode';
+import { corsMiddleware } from './src/cors.ts';
 import {
   buildOtpAuthUri,
   checkRateLimit,
@@ -16,7 +17,7 @@ import {
   recordFailedAttempt,
   verifyBackupCode,
   verifyTotpCode,
-} from './server/totp.ts';
+} from './src/totp.ts';
 import {
   AUTHORIZED_RESET_EMAILS,
   checkResetSendRateLimit,
@@ -26,15 +27,15 @@ import {
   normalizeEmail,
   sendPasswordResetOtpEmail,
   verifyPasswordResetOtp,
-} from './server/smtp.ts';
+} from './src/smtp.ts';
 import {
   createEnquiryInFirestore,
   fetchPublishedVehiclesFromFirestore,
-} from './server/firestoreRest.ts';
+} from './src/firestoreRest.ts';
 import {
   isCloudinaryConfigured,
   uploadCarPhotoToCloudinary,
-} from './server/cloudinary.ts';
+} from './src/cloudinary.ts';
 import {
   buildRazorpayBookingDocId,
   computeAuthoritativeFeeBreakdown,
@@ -47,12 +48,12 @@ import {
   savePendingOrder,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
-} from './server/razorpay.ts';
+} from './src/razorpay.ts';
 import {
   checkAiChatRateLimit,
   runCarAvailabilityAssistant,
   type AiChatTurn,
-} from './server/aiAssistant.ts';
+} from './src/aiAssistant.ts';
 import {
   calculateRentalEstimate,
   ENQUIRY_PHONE_REGEX,
@@ -62,14 +63,14 @@ import {
   generateSafeDocId,
   RENT_PACKAGE_META,
   sanitizeText,
-} from './src/utils/rental.ts';
-import type { RentPackage, SeaterFilter } from './src/types/rental.ts';
+} from './src/shared/rental.ts';
+import type { RentPackage, SeaterFilter } from './src/shared/types.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-const uploadsDir = path.resolve(__dirname, 'public', 'assets', 'uploads');
+const uploadsDir = path.resolve(__dirname, 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const MAX_CAR_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB decoded image binary
@@ -207,8 +208,22 @@ async function requireFirebaseAuth(
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
-// Serve uploaded vehicle photos cleanly in both development and production builds
+// Configurable allowlist CORS middleware for split frontend/backend hosting
+app.use(corsMiddleware);
+
+// Health check endpoint for Render / Railway / Cloud Run / uptime monitors
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
+    service: 'guna-backend',
+    storage: isCloudinaryConfigured() ? 'cloudinary' : 'local',
+    payments: getRazorpayPublicConfig().mode,
+  });
+});
+
+// Serve locally stored fallback vehicle photos cleanly in both development and production builds
 app.use(
   '/assets/uploads',
   express.static(uploadsDir, {
@@ -529,7 +544,7 @@ app.use((err: { type?: string; status?: number }, _req: Request, res: Response, 
   next(err);
 });
 
-// Forgot Password Step 1: Send 6-digit verification OTP via Gmail SMTP (surulivijayakumar@gmail.com)
+// Forgot Password Step 1: Send 6-digit verification OTP via Gmail SMTP
 app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
   const { email } = req.body as { email?: string };
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -1292,23 +1307,42 @@ app.post('/api/ai/car-assistant', async (req: Request, res: Response) => {
 });
 
 async function startServer() {
-  if (!IS_PROD) {
-    const { createServer: createViteServer } = await import('vite');
+  const apiOnly = process.env.API_ONLY === 'true';
+  const frontendDir = path.resolve(__dirname, '..', 'frontend');
+  const frontendIndex = path.join(frontendDir, 'index.html');
+  const frontendDistDir = path.join(frontendDir, 'dist');
+  const frontendDistIndex = path.join(frontendDistDir, 'index.html');
+
+  if (!apiOnly && !IS_PROD && fs.existsSync(frontendIndex)) {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = (await import(vitePkg)) as {
+      createServer: (opts: Record<string, unknown>) => Promise<{ middlewares: express.RequestHandler }>;
+    };
     const vite = await createViteServer({
+      configFile: path.join(frontendDir, 'vite.config.ts'),
+      root: frontendDir,
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+  } else if (!apiOnly && fs.existsSync(frontendDistIndex)) {
+    app.use(express.static(frontendDistDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile(frontendDistIndex);
+    });
+  } else {
+    app.get('/', (_req, res) => {
+      res.json({
+        status: 'ok',
+        service: 'guna-backend',
+        mode: 'api-only',
+        health: '/api/health',
+      });
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`GUNA server running at http://0.0.0.0:${PORT}`);
+    console.log(`GUNA backend server running at http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -1,4 +1,5 @@
 import { INCLUDED_KM_PER_DAY } from '../data/fleetPresets';
+import { resolveBackendAssetUrl } from '../lib/api';
 import type { RentalEstimate, RentPackage, SeaterFilter, VehicleRecord } from '../types/rental';
 
 export const ENQUIRY_PHONE_REGEX = /^[0-9+\-\s]{10,18}$/;
@@ -100,7 +101,7 @@ export function getDisplayPhotoForVehicle(vehicle: VehicleRecord): string {
     if (vehicle.primaryPhotoUrl.includes('car_mahindra_bolero')) {
       return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
     }
-    return vehicle.primaryPhotoUrl;
+    return resolveBackendAssetUrl(vehicle.primaryPhotoUrl);
   }
 
   if (vehicle.category === 'Sedan') return '/src/assets/images/premium_sedan_1797002701922.jpg';

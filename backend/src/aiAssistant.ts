@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration } from '@google/genai';
-import { BUSINESS_INFO, PICKUP_LOCATIONS } from '../src/data/fleetPresets.ts';
-import type { RentPackage, VehicleRecord } from '../src/types/rental.ts';
+import { BUSINESS_INFO, PICKUP_LOCATIONS } from './shared/fleetPresets.ts';
+import type { RentPackage, VehicleRecord } from './shared/types.ts';
 import {
   calculatePaymentBreakdown,
   calculateRentalEstimate,
@@ -12,7 +12,7 @@ import {
   getDefaultDateTimeRange,
   RENT_PACKAGE_META,
   sanitizeText,
-} from '../src/utils/rental.ts';
+} from './shared/rental.ts';
 import {
   createEnquiryInFirestore,
   fetchPublishedVehiclesFromFirestore,

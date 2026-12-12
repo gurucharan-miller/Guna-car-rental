@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { apiUrl } from './api';
 import { db } from './firebase';
 
 export interface AdminSecurityConfig {
@@ -112,7 +113,7 @@ export async function saveAdminSecurityConfig(
 
 async function authedPost<T>(user: User, path: string, body: Record<string, unknown>): Promise<T> {
   const idToken = await user.getIdToken();
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

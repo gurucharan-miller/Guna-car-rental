@@ -49,6 +49,7 @@ import {
   FLEET_IMAGE_PRESETS,
   PICKUP_LOCATIONS,
 } from '../data/fleetPresets';
+import { apiUrl, resolveBackendAssetUrl } from '../lib/api';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAILS,
@@ -442,7 +443,7 @@ export function AdminDashboard({
 
     setResetBusy(true);
     try {
-      const res = await fetch('/api/auth/forgot-password', {
+      const res = await fetch(apiUrl('/api/auth/forgot-password'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
@@ -475,7 +476,7 @@ export function AdminDashboard({
 
     setResetBusy(true);
     try {
-      const res = await fetch('/api/auth/verify-reset-otp', {
+      const res = await fetch(apiUrl('/api/auth/verify-reset-otp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp: resetOtp }),
@@ -875,7 +876,7 @@ export function AdminDashboard({
           setUploadProgressText(
             `Uploading photo ${i + 1} of ${selectedFiles.length} (${compressed.sizeKB} KB ${compressed.formatLabel})...`,
           );
-          const response = await fetch('/api/admin/upload-car-photo', {
+          const response = await fetch(apiUrl('/api/admin/upload-car-photo'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1189,7 +1190,7 @@ export function AdminDashboard({
     setVerifyingPaymentId(paymentId);
     try {
       const idToken = await user.getIdToken();
-      const res = await fetch('/api/admin/verify-razorpay-payment', {
+      const res = await fetch(apiUrl('/api/admin/verify-razorpay-payment'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2135,7 +2136,7 @@ export function AdminDashboard({
                             <div className="w-20 h-16 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
                               {vehicle.primaryPhotoUrl ? (
                                 <img
-                                  src={vehicle.primaryPhotoUrl}
+                                  src={resolveBackendAssetUrl(vehicle.primaryPhotoUrl)}
                                   alt={`${vehicle.make} ${vehicle.model} fleet preview`}
                                   loading="lazy"
                                   decoding="async"
@@ -2823,7 +2824,7 @@ export function AdminDashboard({
                           >
                             <div className="relative aspect-[4/3] bg-black/40 overflow-hidden">
                               <img
-                                src={photo.url}
+                                src={resolveBackendAssetUrl(photo.url)}
                                 alt={`Vehicle ${photo.category} view`}
                                 loading="lazy"
                                 decoding="async"
