@@ -1,0 +1,267 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized GUNA administrator record granting access to enquiries and fleet management.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Fleet vehicle inventory record with confirmed 24-hour rental rates, mileage range, specifications, and photo metadata.",
+      "type": "object",
+      "properties": {
+        "make": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Compact SUV", "Hatchback", "Sedan", "7-Seater MPV", "7-Seater SUV"]
+        },
+        "pickupLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "ratePer24Hours": {
+          "type": "number"
+        },
+        "mileageMinKmpl": {
+          "type": "number"
+        },
+        "mileageMaxKmpl": {
+          "type": "number"
+        },
+        "includedKmPer24Hours": {
+          "type": "number"
+        },
+        "excessKmRate": {
+          "type": "number"
+        },
+        "extraHourRate": {
+          "type": "number"
+        },
+        "seatingCapacity": {
+          "type": "number"
+        },
+        "transmission": {
+          "type": "string",
+          "enum": ["Pending Confirmation", "Manual", "Automatic"]
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["Pending Confirmation", "Petrol", "Diesel", "CNG"]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "primaryPhotoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "photos": {
+          "type": "array",
+          "description": "Bounded list (max 12) of photo objects with url, category (exterior/interior/other), and isPrimary."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "make",
+        "model",
+        "category",
+        "pickupLocation",
+        "ratePer24Hours",
+        "mileageMinKmpl",
+        "mileageMaxKmpl",
+        "includedKmPer24Hours",
+        "excessKmRate",
+        "extraHourRate",
+        "seatingCapacity",
+        "transmission",
+        "fuelType",
+        "published",
+        "primaryPhotoUrl",
+        "photos",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerEnquiry": {
+      "title": "CustomerEnquiry",
+      "description": "Customer self-drive search and booking enquiry containing PII, strictly restricted to admin reads.",
+      "type": "object",
+      "properties": {
+        "referenceCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^GUNA-[A-Z0-9]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 18,
+          "pattern": "^[0-9+\\-\\s]{10,18}$"
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pickupLocation": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "pickupDateTime": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "dropoffDateTime": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "vehiclePreference": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "estimatedTotal": {
+          "type": "number"
+        },
+        "includedKm": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "confirmed", "completed", "cancelled"]
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "referenceCode",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "pickupLocation",
+        "pickupDateTime",
+        "dropoffDateTime",
+        "vehiclePreference",
+        "estimatedHours",
+        "estimatedTotal",
+        "includedKm",
+        "notes",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminSecurity": {
+      "title": "AdminSecurity",
+      "description": "Per-admin TOTP 2FA configuration storing AES-256-GCM encrypted secret, salted scrypt backup code hashes, and replay-protection step.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "encryptedSecret": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "backupCodeHashes": {
+          "type": "array",
+          "description": "Bounded list (max 10) of salted scrypt hashes (saltHex:hashHex) for single-use recovery codes."
+        },
+        "lastUsedStep": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "encryptedSecret", "backupCodeHashes", "lastUsedStep", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts for GUNA Self Drive Car Rental."
+    },
+    "/adminSecurity/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminSecurity" },
+      "description": "Private per-admin 2FA TOTP encrypted secret and hashed backup codes. Accessible solely by the authenticated admin owner."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Fleet vehicle inventory. Public reads allowed only when published == true; all writes restricted to admins."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/CustomerEnquiry" },
+      "description": "Customer search and booking enquiries with PII. Public create with strict validation; reads/updates/deletes restricted to admins."
+    }
+  }
+}

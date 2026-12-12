@@ -1,0 +1,6 @@
+{
+  "name": "GUNA Self Drive Car Rental",
+  "description": "Self-drive car rental in Trichy with transparent 24-hour rates, fleet booking enquiries, and a protected admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

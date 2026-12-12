@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && request.auth.token.email in [
+        'charanmguru504@gmail.com',
+        'surulivijayakumar@gmail.com'
+      ];
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isSafePhotoUrl(url) {
+      return url is string && url.size() <= 500
+        && (url == '' || url.matches('^(/src/assets/|/assets/|https://).+'));
+    }
+
+    function isValidPhotoEntry(photo) {
+      return photo is map
+        && photo.keys().hasAll(['url', 'category', 'isPrimary'])
+        && photo.keys().hasOnly(['url', 'category', 'isPrimary'])
+        && isSafePhotoUrl(photo.url) && photo.url.size() >= 1
+        && photo.category in ['exterior', 'interior', 'other']
+        && photo.isPrimary is bool;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+          'make', 'model', 'category', 'pickupLocation',
+          'ratePer24Hours', 'mileageMinKmpl', 'mileageMaxKmpl',
+          'includedKmPer24Hours', 'excessKmRate', 'extraHourRate',
+          'seatingCapacity', 'transmission', 'fuelType',
+          'published', 'primaryPhotoUrl', 'photos', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'make', 'model', 'category', 'pickupLocation',
+          'ratePer24Hours', 'mileageMinKmpl', 'mileageMaxKmpl',
+          'includedKmPer24Hours', 'excessKmRate', 'extraHourRate',
+          'seatingCapacity', 'transmission', 'fuelType',
+          'published', 'primaryPhotoUrl', 'photos', 'notes',
+          'availabilityStatus', 'availableAfterDateTime',
+          'availabilityNote', 'availabilityUpdatedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.category in ['Compact SUV', 'Hatchback', 'Sedan', '7-Seater MPV', '7-Seater SUV']
+        && data.pickupLocation is string && data.pickupLocation.size() >= 2 && data.pickupLocation.size() <= 140
+        && data.ratePer24Hours is number && data.ratePer24Hours >= 500 && data.ratePer24Hours <= 50000
+        && data.mileageMinKmpl is number && data.mileageMinKmpl >= 5 && data.mileageMinKmpl <= 50
+        && data.mileageMaxKmpl is number && data.mileageMaxKmpl >= data.mileageMinKmpl && data.mileageMaxKmpl <= 50
+        && data.includedKmPer24Hours is number && data.includedKmPer24Hours >= 50 && data.includedKmPer24Hours <= 2000
+        && data.excessKmRate is number && data.excessKmRate >= 1 && data.excessKmRate <= 100
+        && data.extraHourRate is number && data.extraHourRate >= 50 && data.extraHourRate <= 5000
+        && data.seatingCapacity is number && data.seatingCapacity >= 0 && data.seatingCapacity <= 12
+        && data.transmission in ['Pending Confirmation', 'Manual', 'Automatic']
+        && data.fuelType in ['Pending Confirmation', 'Petrol', 'Diesel', 'CNG']
+        && data.published is bool
+        && isSafePhotoUrl(data.primaryPhotoUrl)
+        && data.photos is list && data.photos.size() <= 12
+        && (data.photos.size() == 0 || isValidPhotoEntry(data.photos[0]))
+        && data.notes is string && data.notes.size() <= 400
+        && (!('availabilityStatus' in data) || data.availabilityStatus in ['available', 'unavailable', 'available_after'])
+        && (!('availableAfterDateTime' in data) || (data.availableAfterDateTime is string && data.availableAfterDateTime.size() <= 40))
+        && (!('availabilityNote' in data) || (data.availabilityNote is string && data.availabilityNote.size() <= 160))
+        && (!('availabilityUpdatedAt' in data) || (data.availabilityUpdatedAt is string && data.availabilityUpdatedAt.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'referenceCode', 'customerName', 'customerPhone', 'customerEmail',
+          'pickupLocation', 'pickupDateTime', 'dropoffDateTime', 'vehiclePreference',
+          'estimatedHours', 'estimatedTotal', 'includedKm', 'notes',
+          'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'referenceCode', 'customerName', 'customerPhone', 'customerEmail',
+          'pickupLocation', 'pickupDateTime', 'dropoffDateTime', 'vehiclePreference',
+          'estimatedHours', 'estimatedTotal', 'includedKm', 'notes',
+          'status', 'adminNotes', 'source', 'paymentStatus',
+          'rentAmount', 'platformFeeAmount', 'totalPaidAmount',
+          'razorpayOrderId', 'razorpayPaymentId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 24
+        && data.referenceCode.matches('^GUNA-[A-Z0-9]+$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 18
+        && data.customerPhone.matches('^[0-9+\\-\\s]{10,18}$')
+        && data.customerEmail is string && data.customerEmail.size() <= 120
+        && data.pickupLocation is string && data.pickupLocation.size() >= 2 && data.pickupLocation.size() <= 140
+        && data.pickupDateTime is string && data.pickupDateTime.size() >= 10 && data.pickupDateTime.size() <= 40
+        && data.dropoffDateTime is string && data.dropoffDateTime.size() >= 10 && data.dropoffDateTime.size() <= 40
+        && data.vehiclePreference is string && data.vehiclePreference.size() >= 2 && data.vehiclePreference.size() <= 100
+        && data.estimatedHours is number && data.estimatedHours >= 24 && data.estimatedHours <= 2160
+        && data.estimatedTotal is number && data.estimatedTotal >= 0 && data.estimatedTotal <= 1000000
+        && data.includedKm is number && data.includedKm >= 300 && data.includedKm <= 100000
+        && data.notes is string && data.notes.size() <= 500
+        && data.status in ['new', 'contacted', 'confirmed', 'completed', 'cancelled']
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && (!('source' in data) || data.source in ['web', 'ai-bot'])
+        && (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'paid'])
+        && (!('rentAmount' in data) || (data.rentAmount is number && data.rentAmount >= 0 && data.rentAmount <= 1000000))
+        && (!('platformFeeAmount' in data) || (data.platformFeeAmount is number && data.platformFeeAmount >= 0 && data.platformFeeAmount <= 100000))
+        && (!('totalPaidAmount' in data) || (data.totalPaidAmount is number && data.totalPaidAmount >= 0 && data.totalPaidAmount <= 1100000))
+        && (!('razorpayOrderId' in data) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 60))
+        && (!('razorpayPaymentId' in data) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSecurity(data) {
+      return data.keys().hasAll([
+          'enabled', 'encryptedSecret', 'backupCodeHashes', 'lastUsedStep', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'enabled', 'encryptedSecret', 'backupCodeHashes', 'lastUsedStep', 'updatedAt'
+        ])
+        && data.enabled is bool
+        && data.encryptedSecret is string
+        && data.encryptedSecret.size() <= 400
+        && (
+          (!data.enabled && data.encryptedSecret == '')
+          || (data.enabled && data.encryptedSecret.matches('^v1:[0-9a-f]+:[0-9a-f]+:[0-9a-f]+$'))
+        )
+        && data.backupCodeHashes is list
+        && data.backupCodeHashes.size() <= 10
+        && data.lastUsedStep is number
+        && data.lastUsedStep >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /admins/{adminUid} ---
+    match /admins/{adminUid} {
+      allow get: if isVerifiedEmail() && isValidId(adminUid) && (
+        request.auth.uid == adminUid || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isVerifiedEmail()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedEmail()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName'])
+        && isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(adminUid) && request.auth.uid != adminUid && isAdmin();
+    }
+
+    // --- Collection: /adminSecurity/{adminUid} ---
+    // Strict owner-only admin access for encrypted TOTP 2FA secrets & hashed backup codes.
+    match /adminSecurity/{adminUid} {
+      allow get: if isVerifiedEmail() && isValidId(adminUid) && request.auth.uid == adminUid && isAdmin();
+      allow list: if false;
+      allow create: if isVerifiedEmail()
+        && isValidId(adminUid)
+        && request.auth.uid == adminUid
+        && isValidAdminSecurity(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedEmail()
+        && isValidId(adminUid)
+        && request.auth.uid == adminUid
+        && isValidAdminSecurity(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(adminUid) && request.auth.uid == adminUid && isAdmin();
+    }
+
+    // --- Collection: /vehicles/{vehicleId} ---
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isVerifiedEmail()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedEmail()
+        && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'make', 'model', 'category', 'pickupLocation',
+          'ratePer24Hours', 'mileageMinKmpl', 'mileageMaxKmpl',
+          'includedKmPer24Hours', 'excessKmRate', 'extraHourRate',
+          'seatingCapacity', 'transmission', 'fuelType',
+          'published', 'primaryPhotoUrl', 'photos', 'notes',
+          'availabilityStatus', 'availableAfterDateTime',
+          'availabilityNote', 'availabilityUpdatedAt',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(vehicleId) && isAdmin();
+    }
+
+    // --- Collection: /enquiries/{enquiryId} ---
+    // Strict PII isolation: Public may ONLY create new enquiries; ONLY admins may read, list, update, or delete.
+    match /enquiries/{enquiryId} {
+      allow get: if isVerifiedEmail() && isValidId(enquiryId) && isAdmin();
+      allow list: if isVerifiedEmail() && isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && (
+          (incoming().status == 'new' && (!('paymentStatus' in incoming()) || incoming().paymentStatus == 'unpaid'))
+          || (
+            incoming().status == 'confirmed'
+            && 'paymentStatus' in incoming() && incoming().paymentStatus == 'paid'
+            && 'razorpayOrderId' in incoming() && incoming().razorpayOrderId.matches('^order_[A-Za-z0-9]{8,40}$')
+            && 'razorpayPaymentId' in incoming() && incoming().razorpayPaymentId.matches('^pay_[A-Za-z0-9]{8,40}$')
+            && 'rentAmount' in incoming() && 'platformFeeAmount' in incoming() && 'totalPaidAmount' in incoming()
+            && incoming().totalPaidAmount > 0
+            && incoming().totalPaidAmount == incoming().rentAmount + incoming().platformFeeAmount
+          )
+        )
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'paymentStatus', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(enquiryId) && isAdmin();
+    }
+  }
+}
