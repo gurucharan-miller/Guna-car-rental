@@ -2548,7 +2548,7 @@ export function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Mileage Min
@@ -2580,24 +2580,6 @@ export function AdminDashboard({
                         setFormState((s) => ({
                           ...s,
                           mileageMaxKmpl: Number(e.target.value),
-                        }))
-                      }
-                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
-                      Extra Hr (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={50}
-                      max={5000}
-                      value={formState.extraHourRate}
-                      onChange={(e) =>
-                        setFormState((s) => ({
-                          ...s,
-                          extraHourRate: Number(e.target.value),
                         }))
                       }
                       className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
