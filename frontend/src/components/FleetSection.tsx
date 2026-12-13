@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Check,
   CheckCircle2,
   Clock,
   CreditCard,
+  ExternalLink,
+  FileText,
   Loader2,
   Mail,
   MapPin,
@@ -190,6 +193,8 @@ export function FleetSection({
   });
   const [payingOnline, setPayingOnline] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [bookingStep, setBookingStep] = useState<1 | 2 | 3>(1);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<{
     referenceCode: string;
@@ -271,6 +276,8 @@ export function FleetSection({
     const nextCommitted = { ...searchCriteria };
     setCommittedCriteria(nextCommitted);
     setHasSearched(true);
+    setBookingStep(1);
+    setTermsAccepted(false);
 
     const matching = vehicles.filter((v) => matchesSeaterFilter(v, nextCommitted.seater));
     if (matching.length > 0 && !matching.some((v) => v.id === selectedVehicleId)) {
@@ -288,6 +295,8 @@ export function FleetSection({
   function handleResetSearch() {
     setHasSearched(false);
     setCommittedCriteria(null);
+    setBookingStep(1);
+    setTermsAccepted(false);
     setSearchError(null);
     setBookingError(null);
     setSubmittedRef(null);
@@ -328,8 +337,39 @@ export function FleetSection({
   function handleChooseVehicle(vehicleId: string) {
     onVehicleChange(vehicleId);
     setBookingError(null);
+    setTermsAccepted(false);
     requestAnimationFrame(() => {
       confirmBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  function handleProceedToTerms() {
+    setBookingError(null);
+    const activeCriteria = committedCriteria ?? searchCriteria;
+    const chosenVehicle = selectedMatch?.vehicle;
+    if (!chosenVehicle) {
+      setBookingError('Please search and select a car first.');
+      return;
+    }
+
+    const estimate = calculateRentalEstimate(
+      activeCriteria.pickupDateTime,
+      activeCriteria.dropoffDateTime,
+      chosenVehicle,
+      activeCriteria.rentPackage,
+    );
+    if (!estimate.valid) {
+      setBookingError(estimate.errorMessage || 'Please check your pick-up and drop-off dates.');
+      return;
+    }
+
+    const check = validateCustomerInputs();
+    if (!check.valid) return;
+
+    setTermsAccepted(false);
+    setBookingStep(2);
+    requestAnimationFrame(() => {
+      resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
@@ -367,6 +407,12 @@ export function FleetSection({
 
   async function handlePayWithRazorpay(targetVehicle?: VehicleRecord) {
     setBookingError(null);
+    if (!termsAccepted) {
+      setBookingError(
+        'Please tick the checkbox to accept the GUNA Rent A Car Terms & Conditions and Cancellation Policy before proceeding.',
+      );
+      return;
+    }
     const activeCriteria = committedCriteria ?? searchCriteria;
     const chosenVehicle = targetVehicle ?? selectedMatch?.vehicle;
     if (!chosenVehicle) {
@@ -501,10 +547,15 @@ export function FleetSection({
                 paidOnline: true,
                 includedKm: verifyData.includedKm ?? orderData.includedKm ?? 300,
               });
+              setBookingStep(3);
+              setTermsAccepted(false);
               setCustomerName('');
               setCustomerPhone('');
               setCustomerEmail('');
               setNotes('');
+              requestAnimationFrame(() => {
+                resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              });
             } catch {
               setBookingError(
                 'Network error while confirming payment. Share your Razorpay receipt with Vijay at 95976 83160.',
@@ -525,6 +576,12 @@ export function FleetSection({
 
   async function handleConfirmEnquiryOnly(targetVehicle?: VehicleRecord) {
     setBookingError(null);
+    if (!termsAccepted) {
+      setBookingError(
+        'Please tick the checkbox to accept the GUNA Rent A Car Terms & Conditions and Cancellation Policy before confirming.',
+      );
+      return;
+    }
 
     const activeCriteria = committedCriteria ?? searchCriteria;
     const chosenVehicle = targetVehicle ?? selectedMatch?.vehicle;
@@ -597,10 +654,15 @@ export function FleetSection({
         paidOnline: false,
         includedKm: data.includedKm ?? estimate.includedKm,
       });
+      setBookingStep(3);
+      setTermsAccepted(false);
       setCustomerName('');
       setCustomerPhone('');
       setCustomerEmail('');
       setNotes('');
+      requestAnimationFrame(() => {
+        resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } catch {
       setBookingError(
         'Could not submit your enquiry right now. Please try again or call 95976 83160 directly.',
@@ -915,6 +977,58 @@ export function FleetSection({
 
         {/* Results Gate: NO car photos shown until the customer submits their search */}
         <div ref={resultsSectionRef} className="mt-12 scroll-mt-24">
+          {/* Clean 3-Step Booking Progress Bar */}
+          {(hasSearched || submittedRef) && (
+            <nav
+              aria-label="Booking progress"
+              className="max-w-3xl mx-auto mb-8 light-bento rounded-2xl px-4 py-3.5 sm:px-6"
+            >
+              <ol className="grid grid-cols-3 gap-2 sm:gap-4">
+                {[
+                  { num: 1 as const, label: 'Select Car & Details' },
+                  { num: 2 as const, label: 'Terms & Conditions' },
+                  {
+                    num: 3 as const,
+                    label: paymentConfig.configured ? 'Payment & Confirm' : 'Confirm Booking',
+                  },
+                ].map((stepItem) => {
+                  const activeStep = submittedRef ? 3 : bookingStep;
+                  const isDone = activeStep > stepItem.num || (stepItem.num === 3 && Boolean(submittedRef));
+                  const isCurrent = activeStep === stepItem.num && !isDone;
+                  return (
+                    <li
+                      key={stepItem.num}
+                      className="flex items-center gap-2 sm:gap-2.5 min-w-0"
+                    >
+                      <span
+                        className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+                          isDone
+                            ? 'bg-emerald-600 text-white'
+                            : isCurrent
+                              ? 'bg-gradient-to-b from-[#FF9D42] via-[#F26B1D] to-[#C94808] text-white shadow-[0_4px_12px_-2px_rgba(242,107,29,0.55)]'
+                              : 'bg-[#ECE7E1] text-[#766D66]'
+                        }`}
+                      >
+                        {isDone ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : stepItem.num}
+                      </span>
+                      <span
+                        className={`text-[11px] sm:text-xs font-semibold leading-tight truncate ${
+                          isDone
+                            ? 'text-emerald-700'
+                            : isCurrent
+                              ? 'text-[#0B0908]'
+                              : 'text-[#8F857D]'
+                        }`}
+                      >
+                        {stepItem.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
+
           <AnimatePresence mode="wait">
             {submittedRef ? (
               <motion.div
@@ -1033,6 +1147,261 @@ export function FleetSection({
                   <div>
                     <p className="text-xs font-semibold text-[#D95B0E]">Monthly</p>
                     <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">30+ days · 300 kms/day</p>
+                  </div>
+                </div>
+              </motion.div>
+            ) : bookingStep === 2 && selectedMatch && selectedFeeBreakdown && committedCriteria ? (
+              <motion.div
+                key="step-2-terms-acceptance"
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.35, ease: CHOREO_EASE }}
+                className="max-w-3xl mx-auto light-bento-featured rounded-3xl p-6 sm:p-8 space-y-6"
+              >
+                {/* Step 2 Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-black/[0.08]">
+                  <div>
+                    <p className="text-xs font-semibold text-[#D95B0E]">
+                      Step 2 of 3 · Mandatory Terms &amp; Conditions Review
+                    </p>
+                    <h3 className="text-xl sm:text-2xl font-bold text-[#0B0908] mt-1">
+                      Review Rental Terms Before Confirming
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookingError(null);
+                      setBookingStep(1);
+                    }}
+                    className="btn-light-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap self-start sm:self-auto cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
+                    <span>Back to Edit Details</span>
+                  </button>
+                </div>
+
+                {/* Selected Car, Trip & Fare Summary */}
+                <div className="bg-[#FAF8F5] border border-black/[0.08] rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-[#766D66]">Selected Vehicle</p>
+                      <p className="text-lg font-bold text-[#0B0908]">
+                        {selectedMatch.vehicle.make} {selectedMatch.vehicle.model}{' '}
+                        <span className="text-sm font-medium text-[#766D66]">
+                          ({selectedMatch.estimate.packageSummary})
+                        </span>
+                      </p>
+                      <p className="text-xs text-[#5A524C] mt-1">
+                        {committedCriteria.pickupLocation} · {selectedMatch.estimate.includedKm.toLocaleString('en-IN')} kms included · After 300 kms: ₹{selectedMatch.vehicle.excessKmRate}/km
+                      </p>
+                    </div>
+                    <div className="sm:text-right text-xs text-[#5A524C] tabular-nums">
+                      <p className="font-semibold text-[#0B0908]">{customerName.trim()}</p>
+                      <p>{customerPhone.trim()}</p>
+                      {customerEmail.trim() && <p className="truncate max-w-[220px]">{customerEmail.trim()}</p>}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-black/[0.08] space-y-1.5 text-xs sm:text-sm tabular-nums">
+                    <div className="flex items-center justify-between text-[#4A433E]">
+                      <span>Rental Package Fare (Manager Account)</span>
+                      <span className="font-mono font-semibold text-[#0B0908]">
+                        {formatINR(selectedFeeBreakdown.rentAmount)}
+                      </span>
+                    </div>
+                    {paymentConfig.configured ? (
+                      <>
+                        <div className="flex items-center justify-between text-[#5A524C]">
+                          <span>
+                            Online Payment &amp; Platform Fee ({selectedFeeBreakdown.platformFeePercent}% incl. GST)
+                          </span>
+                          <span className="font-mono text-[#1C1714]">
+                            + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                          <span className="font-semibold text-[#0B0908]">
+                            Total Payable Online (UPI / Cards / NetBanking)
+                          </span>
+                          <span className="font-mono text-lg font-bold text-[#D95B0E]">
+                            {formatINR(selectedFeeBreakdown.totalPayable)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                        <span className="font-semibold text-[#0B0908]">Estimated Rental Fare</span>
+                        <span className="font-mono text-lg font-bold text-[#D95B0E]">
+                          {formatINR(selectedFeeBreakdown.rentAmount)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Key Rental Terms & Uniform Cancellation Summary */}
+                <div className="bg-white border border-black/[0.08] rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#0B0908]">
+                    <FileText className="w-4 h-4 text-[#E86614] shrink-0" aria-hidden="true" />
+                    <span>Key GUNA Rent A Car Terms &amp; Cancellation Policy</span>
+                  </div>
+
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-[#4A433E] leading-relaxed">
+                    <li className="flex items-start gap-2.5">
+                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong className="text-[#0B0908]">24-Hr / 300 km Limit:</strong> Every standard rental covers 24 hours with 300 kms included. Distance beyond 300 kms is billed at ₹{selectedMatch.vehicle.excessKmRate}/km for this vehicle (₹6–₹8/km by model), and FASTag tolls are settled at return.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong className="text-[#0B0908]">Original Documents &amp; Offline Deposit:</strong> Original Aadhaar card, original Driving Licence or Passport, one signed cheque leaf, and an offline refundable security deposit (₹10,000 refundable deposit or a two-wheeler) must be provided at vehicle delivery.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong className="text-[#0B0908]">Cancellation &amp; Refund Policy:</strong> Cancellations made prior to scheduled pickup qualify for a <strong>50% refund of the base rental fare</strong>. The <strong>2.36% online payment gateway fee is non-refundable</strong>. There is <strong>no refund for no-shows or after scheduled pickup</strong>. Approved refunds are processed within <strong>5–7 working days</strong> via Razorpay.
+                      </span>
+                    </li>
+                  </ul>
+
+                  <div className="pt-3 border-t border-black/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold">
+                    <a
+                      href="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#D95B0E] hover:underline"
+                    >
+                      <span>View Full Terms &amp; Conditions</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                    <a
+                      href="/refund-policy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#D95B0E] hover:underline"
+                    >
+                      <span>View Refund &amp; Cancellation Policy</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+
+                {/* Mandatory Unchecked Acceptance Checkbox */}
+                <label
+                  htmlFor="accept-rental-terms"
+                  className={`flex items-start gap-3 rounded-2xl p-4 border cursor-pointer transition-colors ${
+                    termsAccepted
+                      ? 'bg-emerald-50/75 border-emerald-500/45'
+                      : 'bg-[#FFF9F4] border-[#F26B1D]/35 hover:border-[#F26B1D]/60'
+                  }`}
+                >
+                  <input
+                    id="accept-rental-terms"
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => {
+                      setTermsAccepted(e.target.checked);
+                      if (e.target.checked) setBookingError(null);
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-black/30 accent-[#E86614] shrink-0 cursor-pointer"
+                  />
+                  <span className="text-xs sm:text-sm font-medium text-[#0B0908] leading-relaxed select-none">
+                    I have read and agree to the GUNA Rent A Car Terms &amp; Conditions and Cancellation Policy.
+                  </span>
+                </label>
+
+                {!selectedMatch.availability.canPayOnlineNow && (
+                  <div className="w-full flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-300/80 rounded-2xl px-3.5 py-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+                    <span>{selectedMatch.availability.detailText}</span>
+                  </div>
+                )}
+
+                {bookingError && (
+                  <p
+                    role="alert"
+                    className="w-full text-xs font-medium text-amber-900 bg-amber-50 border border-amber-300/80 rounded-xl px-3.5 py-2.5"
+                  >
+                    {bookingError}
+                  </p>
+                )}
+
+                {/* Step 3 Action Controls (Disabled until checkbox is ticked) */}
+                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookingError(null);
+                      setBookingStep(1);
+                    }}
+                    className="btn-light-pill inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4 text-[#E86614]" aria-hidden="true" />
+                    <span>Back</span>
+                  </button>
+
+                  <div className="flex flex-col sm:items-end gap-2.5 flex-1">
+                    {paymentConfig.configured && selectedMatch.availability.canPayOnlineNow ? (
+                      <>
+                        <motion.button
+                          whileHover={termsAccepted ? { y: -1 } : undefined}
+                          whileTap={termsAccepted ? { scale: 0.985 } : undefined}
+                          type="button"
+                          disabled={!termsAccepted || payingOnline || submitting}
+                          onClick={() => void handlePayWithRazorpay(selectedMatch.vehicle)}
+                          className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                        >
+                          {payingOnline ? (
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <CreditCard className="w-4 h-4" aria-hidden="true" />
+                          )}
+                          <span>
+                            {payingOnline
+                              ? 'Opening Razorpay...'
+                              : `Proceed to Payment · ${formatINR(selectedFeeBreakdown.totalPayable)}`}
+                          </span>
+                        </motion.button>
+                        <button
+                          type="button"
+                          disabled={!termsAccepted || submitting || payingOnline}
+                          onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
+                          className="btn-light-pill w-full sm:w-auto py-2 px-4 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          {submitting
+                            ? 'Confirming Enquiry...'
+                            : 'Or Submit Enquiry Without Paying Now'}
+                        </button>
+                      </>
+                    ) : (
+                      <motion.button
+                        whileHover={termsAccepted ? { y: -1 } : undefined}
+                        whileTap={termsAccepted ? { scale: 0.985 } : undefined}
+                        type="button"
+                        disabled={!termsAccepted || submitting}
+                        onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
+                        className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                      >
+                        <Send className="w-4 h-4" aria-hidden="true" />
+                        <span>
+                          {submitting ? 'Confirming Enquiry...' : 'Confirm Booking Enquiry'}
+                        </span>
+                      </motion.button>
+                    )}
+
+                    <p className="flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                      <span>
+                        {paymentConfig.configured
+                          ? `Razorpay ${paymentConfig.mode === 'test' ? 'Test Mode' : 'Secured'} · UPI, Cards & NetBanking`
+                          : 'Free booking enquiry — our team confirms availability & payment directly'}
+                      </span>
+                    </p>
                   </div>
                 </div>
               </motion.div>
@@ -1272,7 +1641,7 @@ export function FleetSection({
                             </div>
                           </div>
 
-                          {/* Right: Razorpay Pay CTA + Free Enquiry Option */}
+                          {/* Right: Continue to Step 2 Terms & Conditions CTA */}
                           <div className="flex flex-col items-stretch sm:items-end justify-center gap-3 lg:w-80 shrink-0">
                             {!selectedMatch.availability.canPayOnlineNow && (
                               <div className="w-full flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-300/80 rounded-2xl px-3.5 py-2.5">
@@ -1290,63 +1659,22 @@ export function FleetSection({
                               </p>
                             )}
 
-                            {paymentConfig.configured && selectedMatch.availability.canPayOnlineNow ? (
-                              <motion.button
-                                whileHover={{ y: -1 }}
-                                whileTap={{ scale: 0.985 }}
-                                type="button"
-                                disabled={payingOnline || submitting}
-                                onClick={() => void handlePayWithRazorpay(selectedMatch.vehicle)}
-                                className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                              >
-                                {payingOnline ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <CreditCard className="w-4 h-4" aria-hidden="true" />
-                                )}
-                                <span>
-                                  {payingOnline
-                                    ? 'Opening Razorpay...'
-                                    : `Pay ${formatINR(selectedFeeBreakdown.totalPayable)} via Razorpay`}
-                                </span>
-                              </motion.button>
-                            ) : (
-                              <motion.button
-                                whileHover={{ y: -1 }}
-                                whileTap={{ scale: 0.985 }}
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                                className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                              >
-                                <Send className="w-4 h-4" aria-hidden="true" />
-                                <span>
-                                  {submitting
-                                    ? 'Confirming Enquiry...'
-                                    : 'Confirm Booking Enquiry'}
-                                </span>
-                              </motion.button>
-                            )}
-
-                            {paymentConfig.configured && selectedMatch.availability.canPayOnlineNow && (
-                              <button
-                                type="button"
-                                disabled={submitting || payingOnline}
-                                onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                                className="btn-light-pill w-full py-2.5 px-4 text-xs font-medium cursor-pointer"
-                              >
-                                {submitting
-                                  ? 'Saving Enquiry...'
-                                  : 'Or Submit Enquiry Without Paying Now'}
-                              </button>
-                            )}
+                            <motion.button
+                              whileHover={{ y: -1 }}
+                              whileTap={{ scale: 0.985 }}
+                              type="button"
+                              onClick={handleProceedToTerms}
+                              className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                            >
+                              <span>Continue to Terms &amp; Conditions</span>
+                              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            </motion.button>
 
                             <p className="w-full flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                               <span>
-                                {paymentConfig.configured
-                                  ? `Razorpay ${paymentConfig.mode === 'test' ? 'Test Mode' : 'Secured'} · UPI, Cards & NetBanking`
-                                  : 'Free booking enquiry — our team confirms availability & payment directly'}
+                                Next: Review rental terms before{' '}
+                                {paymentConfig.configured ? 'payment' : 'confirming enquiry'}
                               </span>
                             </p>
                           </div>
