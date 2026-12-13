@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Bot,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
 import { BUSINESS_INFO } from '../data/fleetPresets';
 import { apiUrl } from '../lib/api';
 import { formatINR } from '../utils/rental';
+import { CHOREO_EASE, useIsDesktop } from './ScrollReveal';
 
 interface SavedEnquiryCardData {
   referenceCode: string;
@@ -56,9 +57,51 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [launcherReady, setLauncherReady] = useState(false);
+
+  const isDesktop = useIsDesktop();
+  const prefersReducedMotion = useReducedMotion();
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Mobile-safe delayed reveal so launcher never overlaps Hero bottom strip at 390px
+  useEffect(() => {
+    if (isOpen || prefersReducedMotion) {
+      setLauncherReady(true);
+      return;
+    }
+
+    let rafPending = false;
+    const evaluateScroll = () => {
+      rafPending = false;
+      const threshold = isDesktop ? 120 : 180;
+      if (window.scrollY > threshold) {
+        setLauncherReady(true);
+      } else if (!isDesktop) {
+        setLauncherReady(false);
+      }
+    };
+
+    const onScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(evaluateScroll);
+    };
+
+    evaluateScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    let desktopTimer: number | undefined;
+    if (isDesktop) {
+      desktopTimer = window.setTimeout(() => setLauncherReady(true), 1150);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (desktopTimer !== undefined) window.clearTimeout(desktopTimer);
+    };
+  }, [isDesktop, isOpen, prefersReducedMotion]);
 
   useEffect(() => {
     if (isOpen) {
@@ -156,6 +199,8 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
     setInput('');
   }
 
+  const showLauncher = isOpen || launcherReady;
+
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
       <AnimatePresence>
@@ -164,7 +209,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.24, ease: CHOREO_EASE }}
             className="mb-3 w-[calc(100vw-2.5rem)] sm:w-[390px] h-[540px] max-h-[78vh] obsidian-bento-glow rounded-3xl flex flex-col overflow-hidden"
             role="dialog"
             aria-label="GUNA Self Drive AI Availability Assistant"
@@ -339,24 +384,43 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
         )}
       </AnimatePresence>
 
-      {/* Floating Launcher Button */}
-      <motion.button
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.97 }}
-        type="button"
-        onClick={() => setIsOpen((v) => !v)}
-        aria-label={isOpen ? 'Close GUNA AI assistant' : 'Open GUNA AI availability assistant'}
-        className="btn-amber-pill inline-flex items-center gap-2.5 px-5 py-3 text-xs sm:text-sm font-semibold cursor-pointer"
-      >
-        {isOpen ? (
-          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-        ) : (
-          <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+      {/* Floating Launcher Button — scroll-aware entrance + subtle GPU pulse ring */}
+      <AnimatePresence>
+        {showLauncher && (
+          <motion.div
+            key="guna-ai-launcher"
+            initial={{ opacity: 0, y: 16, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.92 }}
+            transition={{ duration: 0.42, ease: CHOREO_EASE }}
+            className="relative"
+          >
+            {!isOpen && !prefersReducedMotion && (
+              <span
+                aria-hidden="true"
+                className="ai-pulse-ring pointer-events-none absolute inset-0 rounded-full border border-[#FF9D42]/65"
+              />
+            )}
+            <motion.button
+              whileHover={isDesktop ? { scale: 1.03 } : undefined}
+              whileTap={{ scale: 0.97 }}
+              type="button"
+              onClick={() => setIsOpen((v) => !v)}
+              aria-label={isOpen ? 'Close GUNA AI assistant' : 'Open GUNA AI availability assistant'}
+              className="relative btn-amber-pill inline-flex items-center gap-2.5 px-5 py-3 text-xs sm:text-sm font-semibold cursor-pointer"
+            >
+              {isOpen ? (
+                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="whitespace-nowrap">
+                {isOpen ? 'Close Chat' : 'Ask AI · Live Availability'}
+              </span>
+            </motion.button>
+          </motion.div>
         )}
-        <span className="whitespace-nowrap">
-          {isOpen ? 'Close Chat' : 'Ask AI · Live Availability'}
-        </span>
-      </motion.button>
+      </AnimatePresence>
     </div>
   );
 }

@@ -110,6 +110,7 @@ interface FleetSectionProps {
   searchCriteria: CarSearchCriteria;
   onCriteriaChange: (next: CarSearchCriteria) => void;
   prefilledNote: string;
+  isStandalonePage?: boolean;
 }
 
 const PACKAGE_OPTIONS: RentPackage[] = ['hourly', 'daily', 'weekly', 'monthly'];
@@ -168,6 +169,7 @@ export function FleetSection({
   searchCriteria,
   onCriteriaChange,
   prefilledNote,
+  isStandalonePage = false,
 }: FleetSectionProps) {
   const [hasSearched, setHasSearched] = useState(false);
   const [committedCriteria, setCommittedCriteria] = useState<CarSearchCriteria | null>(null);
@@ -612,7 +614,9 @@ export function FleetSection({
     <section
       id="fleet"
       data-nav-theme="light"
-      className="relative py-20 sm:py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-hidden"
+      className={`relative ${
+        isStandalonePage ? 'pt-28 sm:pt-32 pb-20 sm:pb-24 min-h-[75vh]' : 'py-20 sm:py-24'
+      } bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip`}
     >
       <div id="book" className="sr-only" aria-hidden="true" />
 
@@ -1090,16 +1094,14 @@ export function FleetSection({
                         return (
                           <motion.article
                             key={vehicle.id}
-                            initial={{ opacity: 0, y: 24, scale: 0.985 }}
-                            whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                            viewport={SCROLL_VIEWPORT}
+                            initial={{ opacity: 0, y: 18, scale: 0.985 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
                             transition={{
-                              duration: 0.5,
-                              delay: Math.min(index * 0.07, 0.35),
+                              duration: 0.45,
+                              delay: Math.min(index * 0.06, 0.24),
                               ease: CHOREO_EASE,
                             }}
-                            whileHover={{ y: -4 }}
-                            className={`group flex flex-col rounded-3xl overflow-hidden ${
+                            className={`group flex flex-col rounded-3xl overflow-hidden hover-lift-desktop ${
                               isSelected ? 'light-bento-featured' : 'light-bento'
                             }`}
                           >
@@ -1205,10 +1207,9 @@ export function FleetSection({
                     {selectedMatch && selectedFeeBreakdown && (
                       <motion.div
                         ref={confirmBarRef}
-                        initial={{ opacity: 0, y: 18 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={SCROLL_VIEWPORT}
-                        transition={{ duration: 0.45, ease: CHOREO_EASE }}
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.38, ease: CHOREO_EASE }}
                         className="mt-8 light-bento-featured rounded-3xl p-6 sm:p-8 space-y-5"
                       >
                         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
@@ -1238,23 +1239,36 @@ export function FleetSection({
                                   {formatINR(selectedFeeBreakdown.rentAmount)}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-[#5A524C]">
-                                <span>
-                                  Online Payment &amp; Platform Fee (
-                                  {selectedFeeBreakdown.platformFeePercent}% incl. GST)
-                                </span>
-                                <span className="font-mono text-[#1C1714]">
-                                  + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
-                                </span>
-                              </div>
-                              <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                                <span className="font-semibold text-[#0B0908]">
-                                  Total Payable Online (UPI / Cards / NetBanking)
-                                </span>
-                                <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
-                                  {formatINR(selectedFeeBreakdown.totalPayable)}
-                                </span>
-                              </div>
+                              {paymentConfig.configured ? (
+                                <>
+                                  <div className="flex items-center justify-between text-[#5A524C]">
+                                    <span>
+                                      Online Payment &amp; Platform Fee (
+                                      {selectedFeeBreakdown.platformFeePercent}% incl. GST)
+                                    </span>
+                                    <span className="font-mono text-[#1C1714]">
+                                      + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
+                                    </span>
+                                  </div>
+                                  <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                                    <span className="font-semibold text-[#0B0908]">
+                                      Total Payable Online (UPI / Cards / NetBanking)
+                                    </span>
+                                    <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
+                                      {formatINR(selectedFeeBreakdown.totalPayable)}
+                                    </span>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                                  <span className="font-semibold text-[#0B0908]">
+                                    Estimated Rental Fare
+                                  </span>
+                                  <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
+                                    {formatINR(selectedFeeBreakdown.rentAmount)}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -1308,8 +1322,8 @@ export function FleetSection({
                                 <Send className="w-4 h-4" aria-hidden="true" />
                                 <span>
                                   {submitting
-                                    ? 'Sending Enquiry...'
-                                    : 'Submit Booking Enquiry'}
+                                    ? 'Confirming Enquiry...'
+                                    : 'Confirm Booking Enquiry'}
                                 </span>
                               </motion.button>
                             )}
@@ -1332,7 +1346,7 @@ export function FleetSection({
                               <span>
                                 {paymentConfig.configured
                                   ? `Razorpay ${paymentConfig.mode === 'test' ? 'Test Mode' : 'Secured'} · UPI, Cards & NetBanking`
-                                  : 'Add Razorpay keys in Secrets to activate instant UPI/Card checkout'}
+                                  : 'Free booking enquiry — our team confirms availability & payment directly'}
                               </span>
                             </p>
                           </div>

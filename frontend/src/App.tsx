@@ -1,5 +1,13 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 import {
   ChevronDown,
   Mail,
@@ -22,7 +30,15 @@ import { GunaLogoMark } from './components/GunaBrandMark';
 import { HeroShowcase } from './components/HeroShowcase';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
-import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT, StaggerReveal } from './components/ScrollReveal';
+import {
+  AnimatedCounter,
+  CHOREO_EASE,
+  MaskedReveal,
+  SCROLL_VIEWPORT,
+  ScrollProgressBar,
+  StaggerReveal,
+  useIsDesktop,
+} from './components/ScrollReveal';
 import {
   BUSINESS_INFO,
   CONFIRMED_FLEET_PRESETS,
@@ -38,6 +54,15 @@ import { getDefaultDateTimeRange } from './utils/rental';
 const AdminDashboard = lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
 );
+
+type StorefrontPage = 'home' | 'cars' | 'rates';
+
+function getStorefrontPageFromPath(pathname: string): StorefrontPage {
+  const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  if (normalized === '/cars' || normalized === '/fleet') return 'cars';
+  if (normalized === '/rates' || normalized === '/tariff') return 'rates';
+  return 'home';
+}
 
 function isAdminRoute(pathname: string, hash: string): boolean {
   return pathname.startsWith('/admin') || hash.startsWith('#/admin');
@@ -75,6 +100,106 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
+function HowItWorksStepsGrid() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start 78%', 'end 68%'],
+  });
+  const lineProgress = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 26,
+    restDelta: 0.001,
+  });
+
+  return (
+    <div ref={containerRef} className="relative mb-24">
+      {/* Desktop Horizontal Scroll-Driven Connector Track (lg+) */}
+      <div
+        aria-hidden="true"
+        className="hidden lg:block pointer-events-none absolute top-[46px] left-[8%] right-[8%] h-[2px] rounded-full bg-white/[0.08] overflow-hidden"
+      >
+        <motion.div
+          style={{ scaleX: prefersReducedMotion ? 1 : lineProgress }}
+          className="h-full w-full origin-left bg-gradient-to-r from-[#C94808] via-[#F2741F] to-[#F5D01A] shadow-[0_0_12px_rgba(242,116,31,0.7)]"
+        />
+      </div>
+
+      {/* Mobile / Tablet Vertical Scroll-Driven Rail (< lg) */}
+      <div
+        aria-hidden="true"
+        className="lg:hidden pointer-events-none absolute top-6 bottom-6 left-4 w-[2px] rounded-full bg-white/[0.08] overflow-hidden"
+      >
+        <motion.div
+          style={{ scaleY: prefersReducedMotion ? 1 : lineProgress }}
+          className="w-full h-full origin-top bg-gradient-to-b from-[#C94808] via-[#F2741F] to-[#F5D01A] shadow-[0_0_10px_rgba(242,116,31,0.65)]"
+        />
+      </div>
+
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pl-9 lg:pl-0">
+        {HOW_IT_WORKS_STEPS.map((step, idx) => (
+          <motion.div
+            key={step.number}
+            initial={{ opacity: 0, y: 20, scale: 0.985 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={SCROLL_VIEWPORT}
+            transition={{
+              duration: 0.48,
+              delay: Math.min(idx * 0.07, 0.24),
+              ease: CHOREO_EASE,
+            }}
+            className="obsidian-bento-glow hover-lift-desktop rounded-3xl p-6 flex flex-col"
+          >
+            <div className="w-11 h-11 rounded-full bg-gradient-to-b from-[#FF9D42]/28 to-[#C94808]/12 border border-[#FF8A2B]/45 shadow-[0_0_24px_-4px_rgba(242,107,29,0.65)] flex items-center justify-center mb-5">
+              <span className="font-mono tabular-nums text-xs font-bold text-[#FFB86C]">
+                {step.number}
+              </span>
+            </div>
+            <h3 className="text-base font-bold text-[#FAF7F2] mb-2">{step.title}</h3>
+            <p className="text-sm text-[#A89E96] leading-relaxed">{step.description}</p>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ContactHorizonBanner({ children }: { children: React.ReactNode }) {
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const isDesktop = useIsDesktop();
+  const prefersReducedMotion = useReducedMotion();
+  const enableGlowShift = isDesktop && !prefersReducedMotion;
+
+  const { scrollYProgress } = useScroll({
+    target: bannerRef,
+    offset: ['start end', 'end start'],
+  });
+  const glowOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.5, 1],
+    enableGlowShift ? [0.45, 1, 0.65] : [0.85, 0.85, 0.85],
+  );
+
+  return (
+    <motion.div
+      ref={bannerRef}
+      initial={{ opacity: 0, y: 22, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={SCROLL_VIEWPORT}
+      transition={{ duration: 0.58, ease: CHOREO_EASE }}
+      className="relative obsidian-horizon-cta rounded-3xl px-6 py-14 sm:px-12 sm:py-20 text-center overflow-hidden"
+    >
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: glowOpacity }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-[radial-gradient(ellipse_70%_80%_at_50%_100%,rgba(255,154,62,0.34)_0%,transparent_76%)]"
+      />
+      <div className="relative z-10">{children}</div>
+    </motion.div>
+  );
+}
+
 export default function App() {
   const [routePath, setRoutePath] = useState<string>(() => window.location.pathname || '/');
   const [routeHash, setRouteHash] = useState<string>(() => window.location.hash || '');
@@ -99,20 +224,35 @@ export default function App() {
   const [prefilledNote, setPrefilledNote] = useState<string>('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activePolicy, setActivePolicy] = useState<PolicyDocumentType | null>(null);
+  const pendingSectionRef = useRef<string | null>(null);
+
+  const storefrontPage = getStorefrontPageFromPath(routePath);
 
   useEffect(() => {
     const syncLocation = () => {
-      setRoutePath(window.location.pathname || '/');
-      setRouteHash(window.location.hash || '');
+      const nextPath = window.location.pathname || '/';
+      const nextHash = window.location.hash || '';
+      setRoutePath(nextPath);
+      setRouteHash(nextHash);
+      if (!nextHash) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     };
     window.addEventListener('popstate', syncLocation);
     window.addEventListener('hashchange', syncLocation);
 
-    const updateNavFromScroll = () => {
-      setIsScrolled(window.scrollY > 32);
-      const themedBlocks = document.querySelectorAll<HTMLElement>('[data-nav-theme]');
+    // Cache themed section elements & throttle scroll probes via requestAnimationFrame
+    let themedBlocks: HTMLElement[] = [];
+    let rafPending = false;
+
+    const evaluateNav = () => {
+      rafPending = false;
+      const nextScrolled = window.scrollY > 32;
+      setIsScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
+      themedBlocks = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-theme]'));
       const probeY = 56;
-      let detected: 'dark' | 'light' = 'dark';
+      let detected: 'dark' | 'light' = storefrontPage === 'cars' ? 'light' : 'dark';
       for (const block of themedBlocks) {
         const rect = block.getBoundingClientRect();
         if (rect.top <= probeY && rect.bottom > probeY) {
@@ -120,19 +260,43 @@ export default function App() {
           break;
         }
       }
-      setNavTheme(detected);
+      setNavTheme((prev) => (prev === detected ? prev : detected));
     };
 
-    updateNavFromScroll();
-    window.addEventListener('scroll', updateNavFromScroll, { passive: true });
-    window.addEventListener('resize', updateNavFromScroll, { passive: true });
+    const onScrollOrResize = () => {
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(evaluateNav);
+    };
+
+    evaluateNav();
+    const initialFrame = window.requestAnimationFrame(evaluateNav);
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
     return () => {
+      window.cancelAnimationFrame(initialFrame);
       window.removeEventListener('popstate', syncLocation);
       window.removeEventListener('hashchange', syncLocation);
-      window.removeEventListener('scroll', updateNavFromScroll);
-      window.removeEventListener('resize', updateNavFromScroll);
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
     };
-  }, [routePath, routeHash]);
+  }, [routePath, routeHash, storefrontPage]);
+
+  useEffect(() => {
+    if (storefrontPage !== 'home') return;
+    const hashTarget =
+      routeHash && !routeHash.startsWith('#/') ? routeHash.replace(/^#/, '') : null;
+    const targetId = pendingSectionRef.current || hashTarget;
+    if (!targetId) return;
+    pendingSectionRef.current = null;
+    const frameId = window.requestAnimationFrame(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [storefrontPage, routePath, routeHash]);
 
   useEffect(() => {
     const cleanPath = routePath === '/' ? '/' : routePath.replace(/\/+$/, '');
@@ -164,18 +328,49 @@ export default function App() {
       document.title = 'Refund & Cancellation Policy — GUNA Rent A Car Tiruchirappalli';
     } else if (isAdminRoute(routePath, routeHash)) {
       document.title = 'Admin Portal — GUNA Rent A Car';
+    } else if (storefrontPage === 'cars') {
+      document.title = 'Search & Book Self-Drive Cars — GUNA Rent A Car Tiruchirappalli';
+    } else if (storefrontPage === 'rates') {
+      document.title = 'Rates & Rental Terms — GUNA Rent A Car Tiruchirappalli';
     } else {
       document.title = 'GUNA Rent A Car Tiruchirappalli — Self-Drive Car Rental';
     }
-  }, [routePath, routeHash]);
+  }, [routePath, routeHash, storefrontPage]);
 
   const navigate = useCallback((path: string) => {
+    pendingSectionRef.current = null;
     window.history.pushState({}, '', path);
     setRoutePath(path);
     setRouteHash('');
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const navigateToHomeSection = useCallback(
+    (sectionId: string) => {
+      setMobileMenuOpen(false);
+      const isHome =
+        !isAdminRoute(routePath, routeHash) &&
+        !getCompliancePageFromLocation(routePath, routeHash) &&
+        getStorefrontPageFromPath(routePath) === 'home';
+
+      if (isHome) {
+        window.history.replaceState({}, '', `/#${sectionId}`);
+        setRouteHash(`#${sectionId}`);
+        const el = document.getElementById(sectionId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+
+      pendingSectionRef.current = sectionId;
+      window.history.pushState({}, '', `/#${sectionId}`);
+      setRoutePath('/');
+      setRouteHash(`#${sectionId}`);
+    },
+    [routePath, routeHash],
+  );
 
   const loadPublishedFleet = useCallback(async () => {
     try {
@@ -203,18 +398,10 @@ export default function App() {
     void loadPublishedFleet();
   }, [loadPublishedFleet]);
 
-  function scrollToSection(sectionId: string) {
-    setMobileMenuOpen(false);
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
   function scrollToBooking(vehicleId?: string, note?: string) {
     if (vehicleId) setSelectedVehicleId(vehicleId);
     if (note !== undefined) setPrefilledNote(note);
-    scrollToSection('fleet');
+    navigate('/cars');
   }
 
   function handleCheckAvailabilityFromTariff(vehicle: VehicleRecord) {
@@ -225,7 +412,7 @@ export default function App() {
       seater: isSevenSeater ? '7' : '5',
     }));
     setSelectedVehicleId(vehicle.id);
-    scrollToSection('fleet');
+    navigate('/cars');
   }
 
   if (isAdminRoute(routePath, routeHash)) {
@@ -257,12 +444,22 @@ export default function App() {
     navigate(path);
   }
 
-  const isLightNav = isScrolled && navTheme === 'light';
+  function handleSectionLinkClick(e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    navigateToHomeSection(sectionId);
+  }
+
+  const isLightNav = navTheme === 'light';
 
   return (
-    <div className="min-h-screen bg-[#050403] text-[#FAF7F2]">
-      {/* Non-blocking <1.2s Branded Initial Entrance Screen */}
-      <BrandPreloader />
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#050403] text-[#FAF7F2]">
+        {/* Top 2.5px GPU-Composited Scroll Reading Progress Bar */}
+        <ScrollProgressBar />
+
+        {/* Non-blocking <1.2s Branded Initial Entrance Screen */}
+        <BrandPreloader />
 
       {/* Adaptive Glass Pill Top Bar: strictly 3 zones separated by gap-8 */}
       <header
@@ -277,22 +474,25 @@ export default function App() {
                   isLightNav ? 'nav-pill-light' : 'nav-pill-dark'
                 }`
               : `max-w-7xl px-6 sm:px-8 h-20 ${
-                  mobileMenuOpen
-                    ? 'bg-[#050403]/92 backdrop-blur-md border-b border-[#FF8A2B]/15'
-                    : 'bg-gradient-to-b from-[#050403]/85 via-[#050403]/35 to-transparent'
+                  isLightNav
+                    ? 'bg-[#FAFAFA]/92 backdrop-blur-md border-b border-black/[0.06]'
+                    : mobileMenuOpen
+                      ? 'bg-[#050403]/92 backdrop-blur-md border-b border-[#FF8A2B]/15'
+                      : 'bg-gradient-to-b from-[#050403]/85 via-[#050403]/35 to-transparent'
                 }`
           } flex items-center justify-between gap-8`}
         >
           {/* Zone 1: Single-element Official GUNA Logo Mark */}
           <a
-            href="#top"
+            href="/"
+            onClick={(e) => handleInternalLinkClick(e, '/')}
             className="whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FF8A2B] rounded-full"
             aria-label="GUNA Rent A Car Home"
           >
             <GunaLogoMark inverted={!isLightNav} size={isScrolled ? 'sm' : 'md'} />
           </a>
 
-          {/* Zone 2: 5 concise single-line nav links */}
+          {/* Zone 2: Multi-page nav links with active-page highlighting */}
           <nav
             aria-label="Primary navigation"
             className={`hidden md:flex items-center gap-7 text-sm font-medium transition-colors duration-200 ${
@@ -300,40 +500,75 @@ export default function App() {
             }`}
           >
             <a
-              href="#fleet"
-              className={`${
-                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
-              } transition-colors whitespace-nowrap shrink-0`}
+              href="/"
+              onClick={(e) => handleInternalLinkClick(e, '/')}
+              aria-current={storefrontPage === 'home' ? 'page' : undefined}
+              className={`relative py-1 transition-colors whitespace-nowrap shrink-0 ${
+                storefrontPage === 'home'
+                  ? isLightNav
+                    ? 'text-[#D95B0E] font-semibold'
+                    : 'text-[#FFB86C] font-semibold'
+                  : isLightNav
+                    ? 'hover:text-[#D95B0E]'
+                    : 'hover:text-[#FFB86C]'
+              }`}
             >
-              Fleet
+              Home
+              {storefrontPage === 'home' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#F2741F] to-[#F5D01A]"
+                />
+              )}
             </a>
             <a
-              href="#rates"
-              className={`${
-                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
-              } transition-colors whitespace-nowrap shrink-0`}
+              href="/cars"
+              onClick={(e) => handleInternalLinkClick(e, '/cars')}
+              aria-current={storefrontPage === 'cars' ? 'page' : undefined}
+              className={`relative py-1 transition-colors whitespace-nowrap shrink-0 ${
+                storefrontPage === 'cars'
+                  ? isLightNav
+                    ? 'text-[#D95B0E] font-semibold'
+                    : 'text-[#FFB86C] font-semibold'
+                  : isLightNav
+                    ? 'hover:text-[#D95B0E]'
+                    : 'hover:text-[#FFB86C]'
+              }`}
             >
-              Rates & Terms
+              Search Cars
+              {storefrontPage === 'cars' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#F2741F] to-[#F5D01A]"
+                />
+              )}
             </a>
             <a
-              href="#destinations"
-              className={`${
-                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
-              } transition-colors whitespace-nowrap shrink-0`}
+              href="/rates"
+              onClick={(e) => handleInternalLinkClick(e, '/rates')}
+              aria-current={storefrontPage === 'rates' ? 'page' : undefined}
+              className={`relative py-1 transition-colors whitespace-nowrap shrink-0 ${
+                storefrontPage === 'rates'
+                  ? isLightNav
+                    ? 'text-[#D95B0E] font-semibold'
+                    : 'text-[#FFB86C] font-semibold'
+                  : isLightNav
+                    ? 'hover:text-[#D95B0E]'
+                    : 'hover:text-[#FFB86C]'
+              }`}
             >
-              Destinations
+              Rates &amp; Terms
+              {storefrontPage === 'rates' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#F2741F] to-[#F5D01A]"
+                />
+              )}
             </a>
             <a
-              href="#how-it-works"
-              className={`${
-                isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
-              } transition-colors whitespace-nowrap shrink-0`}
-            >
-              How It Works
-            </a>
-            <a
-              href="#contact"
-              className={`${
+              href="/#contact"
+              onClick={(e) => handleSectionLinkClick(e, 'contact')}
+              className={`py-1 ${
                 isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
               } transition-colors whitespace-nowrap shrink-0`}
             >
@@ -347,7 +582,7 @@ export default function App() {
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               type="button"
-              onClick={() => scrollToSection('fleet')}
+              onClick={() => navigate('/cars')}
               className="btn-amber-pill hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Now
@@ -381,47 +616,69 @@ export default function App() {
                   : 'bg-[#0C0907]/98 backdrop-blur-md border-[#FF8A2B]/18 text-[#E7DED4] shadow-2xl'
               }`}
             >
-              <div className="flex flex-col space-y-2.5 text-sm font-medium">
+              <div className="flex flex-col space-y-1.5 text-sm font-medium">
                 <a
-                  href="#fleet"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                  href="/"
+                  onClick={(e) => handleInternalLinkClick(e, '/')}
+                  aria-current={storefrontPage === 'home' ? 'page' : undefined}
+                  className={`py-2 px-3 rounded-xl transition-colors ${
+                    storefrontPage === 'home'
+                      ? isLightNav
+                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                      : isLightNav
+                        ? 'hover:text-[#D95B0E]'
+                        : 'hover:text-[#FFB86C]'
+                  }`}
                 >
-                  Fleet
+                  Home
                 </a>
                 <a
-                  href="#rates"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                  href="/cars"
+                  onClick={(e) => handleInternalLinkClick(e, '/cars')}
+                  aria-current={storefrontPage === 'cars' ? 'page' : undefined}
+                  className={`py-2 px-3 rounded-xl transition-colors ${
+                    storefrontPage === 'cars'
+                      ? isLightNav
+                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                      : isLightNav
+                        ? 'hover:text-[#D95B0E]'
+                        : 'hover:text-[#FFB86C]'
+                  }`}
                 >
-                  Rates & Terms
+                  Search Cars
                 </a>
                 <a
-                  href="#destinations"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                  href="/rates"
+                  onClick={(e) => handleInternalLinkClick(e, '/rates')}
+                  aria-current={storefrontPage === 'rates' ? 'page' : undefined}
+                  className={`py-2 px-3 rounded-xl transition-colors ${
+                    storefrontPage === 'rates'
+                      ? isLightNav
+                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                      : isLightNav
+                        ? 'hover:text-[#D95B0E]'
+                        : 'hover:text-[#FFB86C]'
+                  }`}
                 >
-                  Destinations
+                  Rates &amp; Terms
                 </a>
                 <a
-                  href="#how-it-works"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
-                >
-                  How It Works
-                </a>
-                <a
-                  href="#contact"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`py-1 ${isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'}`}
+                  href="/#contact"
+                  onClick={(e) => handleSectionLinkClick(e, 'contact')}
+                  className={`py-2 px-3 rounded-xl transition-colors ${
+                    isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+                  }`}
                 >
                   Contact
                 </a>
               </div>
               <button
                 type="button"
-                onClick={() => scrollToSection('fleet')}
-                className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide"
+                onClick={() => navigate('/cars')}
+                className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
               >
                 Book Now
               </button>
@@ -431,31 +688,37 @@ export default function App() {
       </header>
 
       <main id="top">
-        {/* Cinematic Moving Night-Drive Hero Stage */}
-        <HeroShowcase onScrollToSearch={() => scrollToSection('fleet')} />
+        {storefrontPage === 'cars' ? (
+          <FleetSection
+            vehicles={vehicles}
+            selectedVehicleId={selectedVehicleId}
+            onVehicleChange={setSelectedVehicleId}
+            searchCriteria={searchCriteria}
+            onCriteriaChange={setSearchCriteria}
+            prefilledNote={prefilledNote}
+            isStandalonePage
+          />
+        ) : storefrontPage === 'rates' ? (
+          <RatesTermsSection
+            vehicles={vehicles}
+            onCheckAvailability={handleCheckAvailabilityFromTariff}
+            onBookNow={() => navigate('/cars')}
+            isStandalonePage
+          />
+        ) : (
+          <>
+            {/* Cinematic Moving Night-Drive Hero Stage */}
+            <HeroShowcase
+              onScrollToSearch={() => navigate('/cars')}
+              onNavigateToRates={() => navigate('/rates')}
+            />
 
-        {/* Single Unified Search, Details & Booking Section (Car Photos Revealed After Search) */}
-        <FleetSection
-          vehicles={vehicles}
-          selectedVehicleId={selectedVehicleId}
-          onVehicleChange={setSelectedVehicleId}
-          searchCriteria={searchCriteria}
-          onCriteriaChange={setSearchCriteria}
-          prefilledNote={prefilledNote}
-        />
-
-        {/* Confirmed Rate Card & Rental Terms */}
-        <RatesTermsSection
-          vehicles={vehicles}
-          onCheckAvailability={handleCheckAvailabilityFromTariff}
-        />
-
-        {/* Popular Destinations from Trichy — Crisp Light Bento Contrast */}
-        <section
-          id="destinations"
-          data-nav-theme="light"
-          className="relative py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-hidden"
-        >
+            {/* Popular Destinations from Trichy — Crisp Light Bento Contrast */}
+            <section
+              id="destinations"
+              data-nav-theme="light"
+              className="relative py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
+            >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[720px] h-[260px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,146,56,0.12)_0%,transparent_72%)] blur-2xl"
@@ -479,22 +742,27 @@ export default function App() {
               {DESTINATIONS_FROM_TRICHY.map((route, idx) => (
                 <motion.article
                   key={route.name}
-                  initial={{ opacity: 0, y: 22, scale: 0.985 }}
+                  initial={{ opacity: 0, y: 20, scale: 0.985 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
                   viewport={SCROLL_VIEWPORT}
                   transition={{
-                    duration: 0.5,
-                    delay: Math.min(idx * 0.06, 0.3),
+                    duration: 0.48,
+                    delay: Math.min(idx * 0.055, 0.28),
                     ease: CHOREO_EASE,
                   }}
-                  whileHover={{ y: -4 }}
-                  className="light-bento rounded-3xl p-6 flex flex-col justify-between"
+                  className="light-bento hover-lift-desktop rounded-3xl p-6 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="text-lg font-bold text-[#0B0908]">{route.name}</h3>
                       <span className="font-mono tabular-nums text-xs font-semibold text-[#D95B0E]">
-                        ~{route.distanceKm} km
+                        <AnimatedCounter
+                          target={route.distanceKm}
+                          prefix="~"
+                          suffix=" km"
+                          duration={0.7}
+                          formatLocale=""
+                        />
                       </span>
                     </div>
                     <p className="text-xs text-[#766D66] mt-1">
@@ -530,7 +798,7 @@ export default function App() {
         <section
           id="how-it-works"
           data-nav-theme="dark"
-          className="relative py-24 bg-[#050403] border-b border-white/[0.08] overflow-hidden"
+          className="relative py-24 bg-[#050403] border-b border-white/[0.08] overflow-x-clip"
         >
           <div
             aria-hidden="true"
@@ -547,31 +815,7 @@ export default function App() {
               </h2>
             </MaskedReveal>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
-              {HOW_IT_WORKS_STEPS.map((step, idx) => (
-                <motion.div
-                  key={step.number}
-                  initial={{ opacity: 0, y: 22, scale: 0.985 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={SCROLL_VIEWPORT}
-                  transition={{
-                    duration: 0.5,
-                    delay: idx * 0.07,
-                    ease: CHOREO_EASE,
-                  }}
-                  whileHover={{ y: -4 }}
-                  className="obsidian-bento-glow rounded-3xl p-6 flex flex-col"
-                >
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-b from-[#FF9D42]/28 to-[#C94808]/12 border border-[#FF8A2B]/45 shadow-[0_0_24px_-4px_rgba(242,107,29,0.65)] flex items-center justify-center mb-5">
-                    <span className="font-mono tabular-nums text-xs font-bold text-[#FFB86C]">
-                      {step.number}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-[#FAF7F2] mb-2">{step.title}</h3>
-                  <p className="text-sm text-[#A89E96] leading-relaxed">{step.description}</p>
-                </motion.div>
-              ))}
-            </div>
+            <HowItWorksStepsGrid />
 
             {/* Adjacent Customer Proof */}
             <div className="pt-16 border-t border-white/[0.08]">
@@ -589,16 +833,15 @@ export default function App() {
                 {TESTIMONIALS.map((item, idx) => (
                   <motion.blockquote
                     key={item.name}
-                    initial={{ opacity: 0, y: 22, scale: 0.985 }}
+                    initial={{ opacity: 0, y: 20, scale: 0.985 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
                     viewport={SCROLL_VIEWPORT}
                     transition={{
-                      duration: 0.5,
-                      delay: idx * 0.08,
+                      duration: 0.48,
+                      delay: idx * 0.07,
                       ease: CHOREO_EASE,
                     }}
-                    whileHover={{ y: -3 }}
-                    className="obsidian-bento rounded-3xl p-6 flex flex-col justify-between"
+                    className="obsidian-bento hover-lift-desktop rounded-3xl p-6 flex flex-col justify-between"
                   >
                     <p className="text-sm text-[#D6CBC0] leading-relaxed">
                       &ldquo;{item.quote}&rdquo;
@@ -614,10 +857,10 @@ export default function App() {
           </div>
         </section>
 
-        {/* FAQ Section — Crisp Light Individual Accordion Cards with Glowing Active Border */}
+        {/* FAQ Section — Crisp Light Individual Accordion Cards with Zero-Jank Grid Transition */}
         <section
           data-nav-theme="light"
-          className="py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08]"
+          className="py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
         >
           <div className="max-w-3xl mx-auto px-6">
             <MaskedReveal className="text-center mb-12">
@@ -634,7 +877,7 @@ export default function App() {
               {FAQ_ITEMS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
-                  <StaggerReveal key={faq.question} index={idx} stepDelay={0.05} maxDelay={0.28}>
+                  <StaggerReveal key={faq.question} index={idx} stepDelay={0.045} maxDelay={0.22}>
                     <div
                       className={`rounded-2xl transition-all duration-250 ${
                         isOpen
@@ -664,21 +907,13 @@ export default function App() {
                           aria-hidden="true"
                         />
                       </button>
-                      <AnimatePresence initial={false}>
-                        {isOpen && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.24, ease: CHOREO_EASE }}
-                            className="overflow-hidden"
-                          >
-                            <div className="px-6 pb-5 pr-10 text-sm text-[#4A433E] leading-relaxed">
-                              {faq.answer}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <div className="faq-grid-panel" data-open={isOpen ? 'true' : 'false'}>
+                        <div className="faq-grid-inner">
+                          <div className="px-6 pb-5 pr-10 text-sm text-[#4A433E] leading-relaxed">
+                            {faq.answer}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </StaggerReveal>
                 );
@@ -691,16 +926,10 @@ export default function App() {
         <section
           id="contact"
           data-nav-theme="dark"
-          className="py-24 bg-[#050403] text-[#FAF7F2] overflow-hidden"
+          className="py-24 bg-[#050403] text-[#FAF7F2] overflow-x-clip"
         >
           <div className="max-w-7xl mx-auto px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 24, scale: 0.985 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={SCROLL_VIEWPORT}
-              transition={{ duration: 0.62, ease: CHOREO_EASE }}
-              className="obsidian-horizon-cta rounded-3xl px-6 py-14 sm:px-12 sm:py-20 text-center"
-            >
+            <ContactHorizonBanner>
               <MaskedReveal className="max-w-2xl mx-auto">
                 <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-3">
                   Contact Us
@@ -721,7 +950,6 @@ export default function App() {
 
                 <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                   <motion.a
-                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.985 }}
                     href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
                     className="btn-amber-pill inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold whitespace-nowrap shrink-0"
@@ -730,7 +958,6 @@ export default function App() {
                     <span>Call Now</span>
                   </motion.a>
                   <motion.a
-                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.985 }}
                     href={BUSINESS_INFO.whatsappUrl}
                     target="_blank"
@@ -741,7 +968,6 @@ export default function App() {
                     <span>WhatsApp</span>
                   </motion.a>
                   <motion.a
-                    whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.985 }}
                     href={BUSINESS_INFO.googleMapsDirectionsUrl}
                     target="_blank"
@@ -753,15 +979,12 @@ export default function App() {
                   </motion.a>
                 </div>
               </MaskedReveal>
-            </motion.div>
+            </ContactHorizonBanner>
 
             <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Phone Card */}
-              <StaggerReveal index={0}>
-                <motion.div
-                  whileHover={{ y: -4 }}
-                  className="group obsidian-bento-glow rounded-3xl p-6 h-full"
-                >
+              <StaggerReveal index={0} stepDelay={0.07}>
+                <div className="group obsidian-bento-glow hover-lift-desktop rounded-3xl p-6 h-full">
                   <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
                     <Phone className="w-5 h-5" aria-hidden="true" />
                   </div>
@@ -783,15 +1006,12 @@ export default function App() {
                       {BUSINESS_INFO.phones[1]}
                     </a>
                   </div>
-                </motion.div>
+                </div>
               </StaggerReveal>
 
               {/* Email Card */}
-              <StaggerReveal index={1}>
-                <motion.div
-                  whileHover={{ y: -4 }}
-                  className="group obsidian-bento-glow rounded-3xl p-6 h-full"
-                >
+              <StaggerReveal index={1} stepDelay={0.07}>
+                <div className="group obsidian-bento-glow hover-lift-desktop rounded-3xl p-6 h-full">
                   <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
                     <Mail className="w-5 h-5" aria-hidden="true" />
                   </div>
@@ -803,15 +1023,12 @@ export default function App() {
                   >
                     {BUSINESS_INFO.email}
                   </a>
-                </motion.div>
+                </div>
               </StaggerReveal>
 
               {/* Location Card */}
-              <StaggerReveal index={2}>
-                <motion.div
-                  whileHover={{ y: -4 }}
-                  className="group obsidian-bento-glow rounded-3xl p-6 h-full flex flex-col justify-between"
-                >
+              <StaggerReveal index={2} stepDelay={0.07}>
+                <div className="group obsidian-bento-glow hover-lift-desktop rounded-3xl p-6 h-full flex flex-col justify-between">
                   <div>
                     <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center mb-5 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
                       <MapPin className="w-5 h-5" aria-hidden="true" />
@@ -830,23 +1047,25 @@ export default function App() {
                     <Navigation className="w-4 h-4" aria-hidden="true" />
                     <span>Get Directions</span>
                   </a>
-                </motion.div>
+                </div>
               </StaggerReveal>
             </div>
           </div>
         </section>
+          </>
+        )}
       </main>
 
       {/* Glowing Warm-Amber Framed Footer Banner */}
       <footer
         data-nav-theme="dark"
-        className="bg-[#050403] text-[#C9BEB2] px-4 sm:px-6 pb-10 pt-2"
+        className="bg-[#050403] text-[#C9BEB2] px-4 sm:px-6 pb-10 pt-2 overflow-x-clip"
       >
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={SCROLL_VIEWPORT}
-          transition={{ duration: 0.58, ease: CHOREO_EASE }}
+          transition={{ duration: 0.55, ease: CHOREO_EASE }}
           className="max-w-7xl mx-auto obsidian-footer-banner rounded-3xl px-6 py-10 sm:px-10 sm:py-12"
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-white/[0.12]">
@@ -864,7 +1083,7 @@ export default function App() {
               <div className="mt-5">
                 <button
                   type="button"
-                  onClick={() => scrollToSection('fleet')}
+                  onClick={() => navigate('/cars')}
                   className="btn-amber-pill inline-flex items-center justify-center px-5 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Book Now
@@ -907,16 +1126,32 @@ export default function App() {
             </div>
 
             <div className="md:col-span-3 flex flex-wrap md:flex-col md:items-end gap-x-6 gap-y-2 text-sm text-[#E7DED4]">
-              <a href="#fleet" className="hover:text-[#FFB86C] transition-colors">
+              <a
+                href="/cars"
+                onClick={(e) => handleInternalLinkClick(e, '/cars')}
+                className="hover:text-[#FFB86C] transition-colors"
+              >
                 Search Cars
               </a>
-              <a href="#rates" className="hover:text-[#FFB86C] transition-colors">
-                Rates & Terms
+              <a
+                href="/rates"
+                onClick={(e) => handleInternalLinkClick(e, '/rates')}
+                className="hover:text-[#FFB86C] transition-colors"
+              >
+                Rates &amp; Terms
               </a>
-              <a href="#destinations" className="hover:text-[#FFB86C] transition-colors">
+              <a
+                href="/#destinations"
+                onClick={(e) => handleSectionLinkClick(e, 'destinations')}
+                className="hover:text-[#FFB86C] transition-colors"
+              >
                 Destinations
               </a>
-              <a href="#contact" className="hover:text-[#FFB86C] transition-colors">
+              <a
+                href="/#contact"
+                onClick={(e) => handleSectionLinkClick(e, 'contact')}
+                className="hover:text-[#FFB86C] transition-colors"
+              >
                 Contact
               </a>
             </div>
@@ -983,15 +1218,30 @@ export default function App() {
               </a>
             </div>
           </div>
+
+          <div className="mt-5 pt-4 border-t border-white/[0.08] flex items-center justify-center sm:justify-end">
+            <p className="text-xs text-[#8F857D]">
+              Powered by{' '}
+              <a
+                href="https://www.instagram.com/the.gurucharan?gwpx=YTA1MTloN2JwYjVs"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#FF8A2B] hover:underline transition-colors font-medium"
+              >
+                the.gurucharan
+              </a>
+            </p>
+          </div>
         </motion.div>
       </footer>
 
-      <FloatingAiAssistant onGoToBooking={() => scrollToSection('fleet')} />
+      <FloatingAiAssistant onGoToBooking={() => navigate('/cars')} />
       <PolicyModal
         activePolicy={activePolicy}
         onClose={() => setActivePolicy(null)}
         onOpenFullPage={navigate}
       />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

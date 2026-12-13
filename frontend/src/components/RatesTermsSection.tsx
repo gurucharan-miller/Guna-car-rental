@@ -1,29 +1,58 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useRef } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { ArrowUpRight } from 'lucide-react';
 import { RENTAL_TERMS } from '../data/fleetPresets';
 import type { VehicleRecord } from '../types/rental';
 import { formatINR } from '../utils/rental';
-import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT, StaggerReveal } from './ScrollReveal';
+import {
+  CHOREO_EASE,
+  MaskedReveal,
+  SCROLL_VIEWPORT,
+  StaggerReveal,
+  useIsDesktop,
+} from './ScrollReveal';
 
 interface RatesTermsSectionProps {
   vehicles: VehicleRecord[];
   onCheckAvailability: (vehicle: VehicleRecord) => void;
+  onBookNow?: () => void;
+  isStandalonePage?: boolean;
 }
 
-export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsSectionProps) {
+export function RatesTermsSection({
+  vehicles,
+  onCheckAvailability,
+  onBookNow,
+  isStandalonePage = false,
+}: RatesTermsSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const isDesktop = useIsDesktop();
+  const prefersReducedMotion = useReducedMotion();
+  const enableDrift = isDesktop && !prefersReducedMotion;
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const beamY = useTransform(scrollYProgress, [0, 1], enableDrift ? [-18, 18] : [0, 0]);
+
   return (
     <section
+      ref={sectionRef}
       id="rates"
       data-nav-theme="dark"
-      className="relative py-24 bg-[#050403] border-b border-[#FF8A2B]/15 overflow-hidden"
+      className={`relative ${
+        isStandalonePage ? 'pt-28 sm:pt-32 pb-24 min-h-[75vh]' : 'py-24'
+      } bg-[#050403] border-b border-[#FF8A2B]/15 overflow-x-clip`}
     >
-      {/* Soft top-center ambient amber glow + diagonal light beam */}
+      {/* Soft top-center ambient amber glow + desktop scroll-drifting diagonal light beam */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[740px] h-[280px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(242,107,29,0.18)_0%,transparent_70%)] blur-2xl"
       />
-      <div
+      <motion.div
         aria-hidden="true"
+        style={{ y: beamY }}
         className="amber-diagonal-beam absolute -top-16 -right-32 w-[540px] h-[460px] opacity-45 mix-blend-screen"
       />
 
@@ -44,10 +73,10 @@ export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsS
 
         {/* Official Terms & Rate Table — Highlighted Obsidian Bento with Hex Ambient Mesh */}
         <motion.div
-          initial={{ opacity: 0, y: 26, scale: 0.985 }}
+          initial={{ opacity: 0, y: 22, scale: 0.985 }}
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
           viewport={SCROLL_VIEWPORT}
-          transition={{ duration: 0.58, delay: 0.06, ease: CHOREO_EASE }}
+          transition={{ duration: 0.55, delay: 0.05, ease: CHOREO_EASE }}
           className="obsidian-bento-featured rounded-3xl overflow-hidden mb-14"
         >
           <div className="overflow-x-auto">
@@ -63,9 +92,17 @@ export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsS
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#FF8A2B]/10 text-sm">
-                {vehicles.map((vehicle) => (
-                  <tr
+                {vehicles.map((vehicle, idx) => (
+                  <motion.tr
                     key={vehicle.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={SCROLL_VIEWPORT}
+                    transition={{
+                      duration: 0.36,
+                      delay: Math.min(idx * 0.04, 0.28),
+                      ease: CHOREO_EASE,
+                    }}
                     className="hover:bg-[#FF8A2B]/[0.06] transition-colors"
                   >
                     <td className="py-4 px-5">
@@ -99,7 +136,7 @@ export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsS
                         Check Availability
                       </button>
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
@@ -144,7 +181,7 @@ export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsS
             </div>
           </StaggerReveal>
 
-          <StaggerReveal index={1} stepDelay={0.1}>
+          <StaggerReveal index={1} stepDelay={0.08}>
             <div className="obsidian-bento-glow rounded-3xl p-7 sm:p-8 h-full">
               <h3 className="text-lg font-bold text-[#FAF7F2] mb-4">
                 24 Hours · 300 kms · After 300 kms &amp; Mileage
@@ -180,6 +217,21 @@ export function RatesTermsSection({ vehicles, onCheckAvailability }: RatesTermsS
             </div>
           </StaggerReveal>
         </div>
+
+        {onBookNow && (
+          <div className="mt-12 text-center">
+            <motion.button
+              whileHover={isDesktop ? { y: -1 } : undefined}
+              whileTap={{ scale: 0.985 }}
+              type="button"
+              onClick={onBookNow}
+              className="btn-amber-pill inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
+            >
+              <span>Search Matching Cars &amp; Book</span>
+              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </motion.button>
+          </div>
+        )}
       </div>
     </section>
   );
