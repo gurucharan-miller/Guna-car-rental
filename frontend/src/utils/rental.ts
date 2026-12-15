@@ -106,28 +106,93 @@ export function getFallbackStudioPhotoForVehicle(
   return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
 }
 
+function resolveVehiclePhotoUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  // Map legacy light-studio preset paths cleanly to our upgraded dark luxury studio photography
+  if (
+    trimmed.includes('car_nissan_magnite') ||
+    trimmed.includes('car_maruti_fronx')
+  ) {
+    return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
+  }
+  if (trimmed.includes('car_maruti_baleno')) {
+    return '/src/assets/images/premium_hatchback_1797002702452.jpg';
+  }
+  if (trimmed.includes('car_maruti_ertiga')) {
+    return '/src/assets/images/premium_family_mpv_1797002704214.jpg';
+  }
+  if (trimmed.includes('car_mahindra_bolero')) {
+    return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
+  }
+  return resolveBackendAssetUrl(trimmed);
+}
+
 export function getDisplayPhotoForVehicle(vehicle: VehicleRecord): string {
   if (vehicle.primaryPhotoUrl) {
-    // Map legacy light-studio preset paths cleanly to our upgraded dark luxury studio photography
-    if (
-      vehicle.primaryPhotoUrl.includes('car_nissan_magnite') ||
-      vehicle.primaryPhotoUrl.includes('car_maruti_fronx')
-    ) {
-      return '/src/assets/images/premium_compact_suv_1797002700209.jpg';
+    const resolved = resolveVehiclePhotoUrl(vehicle.primaryPhotoUrl);
+    if (resolved) return resolved;
+  }
+
+  if (Array.isArray(vehicle.photos) && vehicle.photos.length > 0) {
+    const primaryEntry = vehicle.photos.find((p) => p?.isPrimary && p?.url) ?? vehicle.photos[0];
+    if (primaryEntry?.url) {
+      const resolved = resolveVehiclePhotoUrl(primaryEntry.url);
+      if (resolved) return resolved;
     }
-    if (vehicle.primaryPhotoUrl.includes('car_maruti_baleno')) {
-      return '/src/assets/images/premium_hatchback_1797002702452.jpg';
-    }
-    if (vehicle.primaryPhotoUrl.includes('car_maruti_ertiga')) {
-      return '/src/assets/images/premium_family_mpv_1797002704214.jpg';
-    }
-    if (vehicle.primaryPhotoUrl.includes('car_mahindra_bolero')) {
-      return '/src/assets/images/premium_seven_suv_1797002705184.jpg';
-    }
-    return resolveBackendAssetUrl(vehicle.primaryPhotoUrl);
   }
 
   return getFallbackStudioPhotoForVehicle(vehicle);
+}
+
+export interface GalleryPhotoItem {
+  url: string;
+  category: 'exterior' | 'interior' | 'other';
+  isPrimary: boolean;
+}
+
+export function getGalleryPhotosForVehicle(vehicle: VehicleRecord): GalleryPhotoItem[] {
+  const items: GalleryPhotoItem[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (
+    rawUrl: string | undefined,
+    category: 'exterior' | 'interior' | 'other' = 'exterior',
+    isPrimary = false,
+  ) => {
+    if (!rawUrl) return;
+    const resolved = resolveVehiclePhotoUrl(rawUrl);
+    if (!resolved || seen.has(resolved)) return;
+    seen.add(resolved);
+    items.push({ url: resolved, category, isPrimary });
+  };
+
+  // 1. Put the explicit primary photo first
+  if (vehicle.primaryPhotoUrl) {
+    const matchingMeta = Array.isArray(vehicle.photos)
+      ? vehicle.photos.find((p) => p?.url === vehicle.primaryPhotoUrl)
+      : undefined;
+    pushUnique(vehicle.primaryPhotoUrl, matchingMeta?.category ?? 'exterior', true);
+  }
+
+  // 2. Include all photos from the Firestore photos array (primary entries before secondary)
+  if (Array.isArray(vehicle.photos) && vehicle.photos.length > 0) {
+    const ordered = [...vehicle.photos].sort(
+      (a, b) => Number(Boolean(b?.isPrimary)) - Number(Boolean(a?.isPrimary)),
+    );
+    for (const entry of ordered) {
+      if (entry && typeof entry.url === 'string') {
+        pushUnique(entry.url, entry.category ?? 'exterior', Boolean(entry.isPrimary));
+      }
+    }
+  }
+
+  // 3. Fallback to curated studio photo if no uploaded photos exist
+  if (items.length === 0) {
+    pushUnique(getFallbackStudioPhotoForVehicle(vehicle), 'exterior', true);
+  }
+
+  return items;
 }
 
 export function calculateRentalEstimate(

@@ -5,6 +5,7 @@ export const DEFAULT_SMTP_EMAIL = 'surulivijayakumar@gmail.com';
 export const AUTHORIZED_RESET_EMAILS = new Set([
   'surulivijayakumar@gmail.com',
   'charanmguru504@gmail.com',
+  'gunaselfdrive@gmail.com',
 ]);
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes

@@ -8,14 +8,18 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import {
   ChevronDown,
+  LogIn,
+  LogOut,
   Mail,
   MapPin,
   Menu,
   MessageCircle,
   Navigation,
   Phone,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import { BrandPreloader } from './components/BrandPreloader';
@@ -24,6 +28,7 @@ import {
   CompliancePage,
   getCompliancePageFromLocation,
 } from './components/CompliancePage';
+import { CustomerAuthModal } from './components/CustomerAuthModal';
 import { FleetSection } from './components/FleetSection';
 import { FloatingAiAssistant } from './components/FloatingAiAssistant';
 import { GunaLogoMark } from './components/GunaBrandMark';
@@ -48,6 +53,7 @@ import {
   TESTIMONIALS,
 } from './data/fleetPresets';
 import { apiUrl } from './lib/api';
+import { auth, logOut } from './lib/firebase';
 import type { CarSearchCriteria, VehicleRecord } from './types/rental';
 import { getDefaultDateTimeRange } from './utils/rental';
 
@@ -224,9 +230,37 @@ export default function App() {
   const [prefilledNote, setPrefilledNote] = useState<string>('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activePolicy, setActivePolicy] = useState<PolicyDocumentType | null>(null);
+  const [customerUser, setCustomerUser] = useState<FirebaseUser | null>(null);
+  const [authProfileTick, setAuthProfileTick] = useState(0);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
   const pendingSectionRef = useRef<string | null>(null);
 
   const storefrontPage = getStorefrontPageFromPath(routePath);
+  const customerDisplayName = authProfileTick >= 0 ? customerUser?.displayName || '' : '';
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setCustomerUser(nextUser);
+      setAuthProfileTick((t) => t + 1);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const openAuthModal = useCallback((reason?: string) => {
+    setAuthModalReason(reason ?? null);
+    setAuthModalOpen(true);
+    setMobileMenuOpen(false);
+  }, []);
+
+  const handleCustomerSignOut = useCallback(async () => {
+    try {
+      await logOut();
+    } catch {
+      // Ignore transient sign-out errors
+    }
+    setMobileMenuOpen(false);
+  }, []);
 
   useEffect(() => {
     const syncLocation = () => {
@@ -576,8 +610,53 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Zone 3: 1 primary CTA pill */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zone 3: Customer auth control + Book Now CTA */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {customerUser ? (
+              <div
+                className={`hidden sm:inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-full border text-xs ${
+                  isLightNav
+                    ? 'bg-white/90 border-black/[0.1] text-[#1C1714]'
+                    : 'bg-white/[0.06] border-white/[0.14] text-[#FAF7F2]'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-[#FF8A2B]/20 text-[#E86614] flex items-center justify-center shrink-0">
+                  <UserIcon className="w-3 h-3" aria-hidden="true" />
+                </span>
+                <span className="max-w-[110px] truncate font-medium">
+                  {customerDisplayName.split(' ')[0] ||
+                    customerUser.email?.split('@')[0] ||
+                    'Account'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCustomerSignOut()}
+                  aria-label="Sign out"
+                  title="Sign Out"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                    isLightNav
+                      ? 'bg-black/[0.05] hover:bg-black/[0.1] text-[#4A433E]'
+                      : 'bg-white/[0.08] hover:bg-white/[0.15] text-[#D8CFC7]'
+                  }`}
+                >
+                  <LogOut className="w-3 h-3" aria-hidden="true" />
+                  <span className="hidden lg:inline">Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal()}
+                className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  isLightNav
+                    ? 'bg-white/90 border-black/[0.12] text-[#1C1714] hover:border-[#E86614] hover:text-[#D95B0E]'
+                    : 'bg-white/[0.05] border-white/[0.14] text-[#E7DED4] hover:border-[#FF8A2B]/60 hover:text-white'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            )}
             <motion.button
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
@@ -675,13 +754,52 @@ export default function App() {
                   Contact
                 </a>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/cars')}
-                className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
-              >
-                Book Now
-              </button>
+              <div className="pt-2 border-t border-current/10 space-y-2.5">
+                {customerUser ? (
+                  <div
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                      isLightNav
+                        ? 'bg-[#FAF8F5] border-black/[0.08] text-[#1C1714]'
+                        : 'bg-white/[0.04] border-white/[0.1] text-[#FAF7F2]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <UserIcon className="w-3.5 h-3.5 text-[#FF8A2B] shrink-0" aria-hidden="true" />
+                      <span className="truncate font-medium">
+                        {customerUser.displayName || customerUser.email}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCustomerSignOut()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FF8A2B]/15 text-[#FF8A2B] font-semibold shrink-0 cursor-pointer"
+                    >
+                      <LogOut className="w-3 h-3" aria-hidden="true" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal()}
+                    className={`w-full py-2.5 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 border cursor-pointer ${
+                      isLightNav
+                        ? 'bg-white border-black/[0.12] text-[#1C1714]'
+                        : 'bg-white/[0.06] border-white/[0.14] text-[#FAF7F2]'
+                    }`}
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                    <span>Sign In / Create Account</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/cars')}
+                  className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
+                >
+                  Book Now
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -696,6 +814,9 @@ export default function App() {
             searchCriteria={searchCriteria}
             onCriteriaChange={setSearchCriteria}
             prefilledNote={prefilledNote}
+            currentUser={customerUser}
+            onOpenAuthModal={openAuthModal}
+            onSignOut={handleCustomerSignOut}
             isStandalonePage
           />
         ) : storefrontPage === 'rates' ? (
@@ -1240,6 +1361,18 @@ export default function App() {
         activePolicy={activePolicy}
         onClose={() => setActivePolicy(null)}
         onOpenFullPage={navigate}
+      />
+      <CustomerAuthModal
+        open={authModalOpen}
+        reason={authModalReason}
+        onSuccess={(signedInUser) => {
+          setCustomerUser(signedInUser);
+          setAuthProfileTick((t) => t + 1);
+        }}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthModalReason(null);
+        }}
       />
       </div>
     </MotionConfig>

@@ -1,12 +1,14 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import {
   confirmPasswordReset,
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   verifyPasswordResetCode,
 } from 'firebase/auth';
 import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
@@ -36,6 +38,14 @@ export const googleAuthProvider = new GoogleAuthProvider();
 export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
 export const signInWithEmail = (email: string, password: string) =>
   signInWithEmailAndPassword(auth, email, password);
+export const signUpWithEmail = async (email: string, password: string, displayName: string) => {
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  const trimmedName = displayName.trim();
+  if (trimmedName) {
+    await updateProfile(credential.user, { displayName: trimmedName });
+  }
+  return credential;
+};
 export const sendFirebasePasswordReset = (email: string) =>
   sendPasswordResetEmail(auth, email, {
     url: `${window.location.origin}/admin`,
@@ -50,6 +60,7 @@ export const BOOTSTRAPPED_ADMIN_EMAIL = 'charanmguru504@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [
   'charanmguru504@gmail.com',
   'surulivijayakumar@gmail.com',
+  'gunaselfdrive@gmail.com',
 ];
 
 export enum OperationType {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -7,11 +8,16 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CreditCard,
   ExternalLink,
   FileText,
+  Images,
   Loader2,
+  LogIn,
+  LogOut,
   Mail,
   MapPin,
   Navigation,
@@ -48,8 +54,8 @@ import {
   evaluateVehicleAvailability,
   formatINR,
   getDefaultDateTimeRange,
-  getDisplayPhotoForVehicle,
   getFallbackStudioPhotoForVehicle,
+  getGalleryPhotosForVehicle,
   matchesSeaterFilter,
   RENT_PACKAGE_META,
   sanitizeText,
@@ -119,6 +125,9 @@ interface FleetSectionProps {
   searchCriteria: CarSearchCriteria;
   onCriteriaChange: (next: CarSearchCriteria) => void;
   prefilledNote: string;
+  currentUser: FirebaseUser | null;
+  onOpenAuthModal: (reason?: string) => void;
+  onSignOut: () => Promise<void>;
   isStandalonePage?: boolean;
 }
 
@@ -131,43 +140,166 @@ const SEATER_OPTIONS: { id: SeaterFilter; label: string }[] = [
 ];
 
 function FleetCardImage({ vehicle }: { vehicle: VehicleRecord }) {
-  const primaryUrl = getDisplayPhotoForVehicle(vehicle);
-  const studioFallbackUrl = getFallbackStudioPhotoForVehicle(vehicle);
-  const [activeSrc, setActiveSrc] = useState(primaryUrl);
-  const [imgFailed, setImgFailed] = useState(false);
+  const galleryPhotos = useMemo(() => getGalleryPhotosForVehicle(vehicle), [vehicle]);
+  const studioFallbackUrl = useMemo(() => getFallbackStudioPhotoForVehicle(vehicle), [vehicle]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [fallbackUrls, setFallbackUrls] = useState<Record<number, string | 'failed'>>({});
 
   useEffect(() => {
-    setActiveSrc(primaryUrl);
-    setImgFailed(false);
-  }, [primaryUrl]);
+    setActiveIndex(0);
+    setFallbackUrls({});
+  }, [vehicle.id, galleryPhotos.length]);
 
-  if (!activeSrc || imgFailed) {
-    return (
-      <VehicleEditorialVisual
-        make={vehicle.make}
-        model={vehicle.model}
-        category={vehicle.category}
-        seatingCapacity={vehicle.seatingCapacity}
-      />
-    );
-  }
+  const totalPhotos = galleryPhotos.length;
+  const safeIndex = totalPhotos > 0 ? Math.min(activeIndex, totalPhotos - 1) : 0;
+  const currentItem = galleryPhotos[safeIndex];
+  const overrideState = fallbackUrls[safeIndex];
+  const resolvedSrc =
+    overrideState === 'failed'
+      ? ''
+      : typeof overrideState === 'string'
+        ? overrideState
+        : currentItem?.url || '';
+
+  const showPrev = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (totalPhotos <= 1) return;
+    setActiveIndex((prev) => (prev - 1 + totalPhotos) % totalPhotos);
+  };
+
+  const showNext = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (totalPhotos <= 1) return;
+    setActiveIndex((prev) => (prev + 1) % totalPhotos);
+  };
 
   return (
-    <img
-      src={activeSrc}
-      alt={`${vehicle.make} ${vehicle.model} ${vehicle.category} self-drive car rental in Tiruchirappalli — GUNA Rent A Car`}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => {
-        if (activeSrc !== studioFallbackUrl) {
-          setActiveSrc(studioFallbackUrl);
-        } else {
-          setImgFailed(true);
-        }
-      }}
-      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-    />
+    <div className="relative w-full h-full select-none">
+      {!resolvedSrc ? (
+        <VehicleEditorialVisual
+          make={vehicle.make}
+          model={vehicle.model}
+          category={vehicle.category}
+          seatingCapacity={vehicle.seatingCapacity}
+        />
+      ) : (
+        <img
+          key={`${vehicle.id}-${safeIndex}-${resolvedSrc}`}
+          src={resolvedSrc}
+          alt={`${vehicle.make} ${vehicle.model} photo ${safeIndex + 1} of ${totalPhotos} — GUNA Rent A Car Tiruchirappalli`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => {
+            setFallbackUrls((prev) => {
+              const currentOverride = prev[safeIndex];
+              if (!currentOverride && resolvedSrc !== studioFallbackUrl) {
+                return { ...prev, [safeIndex]: studioFallbackUrl };
+              }
+              return { ...prev, [safeIndex]: 'failed' };
+            });
+          }}
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+      )}
+
+      {/* Multi-Image Gallery Controls (only shown when vehicle has 2+ photos) */}
+      {totalPhotos > 1 && (
+        <>
+          {/* Photo Counter Badge (Top Right) */}
+          <span
+            aria-live="polite"
+            className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-mono font-semibold text-[#FAF7F2] tabular-nums pointer-events-none"
+          >
+            <Images className="w-3 h-3 text-[#FF8A2B]" aria-hidden="true" />
+            <span>
+              {safeIndex + 1} / {totalPhotos}
+            </span>
+          </span>
+
+          {/* Previous Arrow */}
+          <button
+            type="button"
+            onClick={showPrev}
+            aria-label={`Previous photo of ${vehicle.make} ${vehicle.model}`}
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition-all cursor-pointer shadow-md"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          {/* Next Arrow */}
+          <button
+            type="button"
+            onClick={showNext}
+            aria-label={`Next photo of ${vehicle.make} ${vehicle.model}`}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition-all cursor-pointer shadow-md"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          {/* Clickable Bottom Thumbnail / Dot Strip */}
+          <div
+            aria-label={`${vehicle.make} ${vehicle.model} gallery thumbnails`}
+            className="absolute inset-x-0 bottom-2.5 z-20 flex items-center justify-center gap-1.5 px-3"
+          >
+            {totalPhotos <= 6 ? (
+              <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-black/55 backdrop-blur-md border border-white/15">
+                {galleryPhotos.map((photo, idx) => {
+                  const isActive = idx === safeIndex;
+                  return (
+                    <button
+                      key={`${photo.url}-${idx}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveIndex(idx);
+                      }}
+                      aria-label={`View photo ${idx + 1} of ${totalPhotos}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      className={`relative w-8 h-6 rounded-md overflow-hidden border transition-all cursor-pointer shrink-0 ${
+                        isActive
+                          ? 'border-[#FF8A2B] ring-1 ring-[#FF8A2B] scale-105 opacity-100'
+                          : 'border-white/25 opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={photo.url}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15">
+                {galleryPhotos.map((photo, idx) => {
+                  const isActive = idx === safeIndex;
+                  return (
+                    <button
+                      key={`${photo.url}-${idx}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveIndex(idx);
+                      }}
+                      aria-label={`View photo ${idx + 1} of ${totalPhotos}`}
+                      aria-current={isActive ? 'true' : undefined}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        isActive ? 'w-5 bg-[#FF8A2B]' : 'w-1.5 bg-white/55 hover:bg-white'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -178,6 +310,9 @@ export function FleetSection({
   searchCriteria,
   onCriteriaChange,
   prefilledNote,
+  currentUser,
+  onOpenAuthModal,
+  onSignOut,
   isStandalonePage = false,
 }: FleetSectionProps) {
   const [hasSearched, setHasSearched] = useState(false);
@@ -218,6 +353,17 @@ export function FleetSection({
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
   const confirmBarRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-fill customer Name & Email once signed in via Firebase Auth
+  useEffect(() => {
+    if (!currentUser) return;
+    if (currentUser.displayName) {
+      setCustomerName((prev) => (prev.trim() ? prev : currentUser.displayName || ''));
+    }
+    if (currentUser.email) {
+      setCustomerEmail((prev) => (prev.trim() ? prev : currentUser.email || ''));
+    }
+  }, [currentUser]);
 
   useEffect(() => {
     if (prefilledNote) {
@@ -351,6 +497,13 @@ export function FleetSection({
 
   function handleProceedToTerms() {
     setBookingError(null);
+    if (!currentUser) {
+      onOpenAuthModal(
+        'Sign in or create a customer account to review Terms & Conditions and complete your booking.',
+      );
+      return;
+    }
+
     const activeCriteria = committedCriteria ?? searchCriteria;
     const chosenVehicle = selectedMatch?.vehicle;
     if (!chosenVehicle) {
@@ -413,6 +566,10 @@ export function FleetSection({
 
   async function handlePayWithRazorpay(targetVehicle?: VehicleRecord) {
     setBookingError(null);
+    if (!currentUser) {
+      onOpenAuthModal('Please sign in to proceed with Razorpay online payment.');
+      return;
+    }
     if (!termsAccepted) {
       setBookingError(
         'Please tick the checkbox to accept the GUNA Rent A Car Terms & Conditions and Cancellation Policy before proceeding.',
@@ -555,9 +712,9 @@ export function FleetSection({
               });
               setBookingStep(3);
               setTermsAccepted(false);
-              setCustomerName('');
+              setCustomerName(currentUser?.displayName || '');
               setCustomerPhone('');
-              setCustomerEmail('');
+              setCustomerEmail(currentUser?.email || '');
               setNotes('');
               requestAnimationFrame(() => {
                 resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -582,6 +739,10 @@ export function FleetSection({
 
   async function handleConfirmEnquiryOnly(targetVehicle?: VehicleRecord) {
     setBookingError(null);
+    if (!currentUser) {
+      onOpenAuthModal('Please sign in to confirm your booking enquiry.');
+      return;
+    }
     if (!termsAccepted) {
       setBookingError(
         'Please tick the checkbox to accept the GUNA Rent A Car Terms & Conditions and Cancellation Policy before confirming.',
@@ -662,9 +823,9 @@ export function FleetSection({
       });
       setBookingStep(3);
       setTermsAccepted(false);
-      setCustomerName('');
+      setCustomerName(currentUser?.displayName || '');
       setCustomerPhone('');
-      setCustomerEmail('');
+      setCustomerEmail(currentUser?.email || '');
       setNotes('');
       requestAnimationFrame(() => {
         resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -868,6 +1029,53 @@ export function FleetSection({
           </div>
 
           <div className="pt-3 border-t border-black/[0.08] space-y-5">
+            {/* Customer Account Status Strip */}
+            {currentUser ? (
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-emerald-50/80 border border-emerald-500/30 px-4 py-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-emerald-600/15 text-emerald-700 flex items-center justify-center shrink-0">
+                    <User className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-emerald-900 truncate">
+                      Signed in as {currentUser.displayName || currentUser.email}
+                    </p>
+                    {currentUser.displayName && currentUser.email && (
+                      <p className="text-[11px] text-emerald-800/80 truncate">
+                        {currentUser.email} · Details auto-filled below
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-500/30 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100/70 transition-colors shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFF7EF] border border-[#F26B1D]/30 px-4 py-3">
+                <p className="text-xs text-[#4A433E] leading-relaxed">
+                  Browse &amp; search cars freely. <strong className="text-[#0B0908]">Sign in</strong> to auto-fill your details and complete your booking.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenAuthModal(
+                      'Sign in or create an account to auto-fill your booking details.',
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#F26B1D]/40 text-xs font-semibold text-[#D95B0E] hover:bg-[#FFF0E2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sign In / Sign Up</span>
+                </button>
+              </div>
+            )}
+
             {/* 6. Full Name */}
             <div>
               <label
@@ -1700,15 +1908,25 @@ export function FleetSection({
                               onClick={handleProceedToTerms}
                               className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
                             >
-                              <span>Continue to Terms &amp; Conditions</span>
-                              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              {currentUser ? (
+                                <>
+                                  <span>Continue to Terms &amp; Conditions</span>
+                                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                </>
+                              ) : (
+                                <>
+                                  <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                  <span>Sign In to Continue Booking</span>
+                                </>
+                              )}
                             </motion.button>
 
                             <p className="w-full flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                               <span>
-                                Next: Review rental terms before{' '}
-                                {paymentConfig.configured ? 'payment' : 'confirming enquiry'}
+                                {currentUser
+                                  ? `Next: Review rental terms before ${paymentConfig.configured ? 'payment' : 'confirming enquiry'}`
+                                  : 'Quick Google or Email sign-in required before confirming booking'}
                               </span>
                             </p>
                           </div>

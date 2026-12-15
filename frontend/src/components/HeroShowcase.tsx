@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { ArrowDown, ArrowUpRight, Car, Gauge, MapPin, ShieldCheck } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Car, Gauge, IndianRupee, MapPin } from 'lucide-react';
 import { FLEET_IMAGE_PRESETS } from '../data/fleetPresets';
 import { AnimatedCounter, CHOREO_EASE, useIsDesktop } from './ScrollReveal';
 
@@ -11,7 +11,7 @@ interface HeroShowcaseProps {
 
 const HERO_HIGHLIGHTS = [
   {
-    icon: ShieldCheck,
+    icon: IndianRupee,
     value: 'From ₹2,000 / 24 Hrs',
     counter: { target: 2000, prefix: 'From ₹', suffix: ' / 24 Hrs' },
     label: 'Transparent self-drive tariff',
