@@ -9,7 +9,7 @@ import {
   RefreshCcw,
   ShieldCheck,
 } from 'lucide-react';
-import { BUSINESS_INFO } from '../data/fleetPresets';
+import { BUSINESS_INFO, RENTAL_OFFERS, RENTAL_OFFERS_NOTE } from '../data/fleetPresets';
 import { GunaLogoMark } from './GunaBrandMark';
 
 export type CompliancePageType = 'about' | 'terms' | 'privacy' | 'refund';
@@ -167,9 +167,10 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
               and amount) to issue booking confirmations and handle refunds if applicable.
             </li>
             <li>
-              Original KYC documents (Aadhaar card, Driving Licence or Passport, and signed cheque
-              leaf) verified strictly in person at vehicle delivery and returned upon safe vehicle
-              handover.
+              Original KYC documents (Original Driving Licence &amp; Original Aadhaar Card — or valid
+              International Driving Permit &amp; original Passport for foreign nationals — plus
+              Original Ration Card or Original Passport) verified strictly in person at vehicle
+              delivery and returned upon safe vehicle handover and post-trip inspection.
             </li>
           </ul>
         </div>
@@ -233,22 +234,24 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           <h3 className="text-[#FAF7F2] font-semibold text-base">2. Cancellation Eligibility</h3>
           <ul className="list-disc pl-5 space-y-2 text-sm">
             <li>
-              <strong className="text-[#FAF7F2]">24+ Hours Before Scheduled Pickup:</strong> Eligible
-              for a <strong className="text-[#FAF7F2]">100% refund of the rental fare</strong>{' '}
-              (excluding non-refundable Razorpay payment gateway processing charges) or one free
-              reschedule subject to fleet availability.
+              <strong className="text-[#FAF7F2]">More than 24 Hours Prior to Pickup:</strong> A flat{' '}
+              <strong className="text-[#FAF7F2]">₹500 cancellation fee</strong> will be deducted
+              from the base rental fare (the 2.36% online payment gateway processing fee is
+              non-refundable).
             </li>
             <li>
-              <strong className="text-[#FAF7F2]">Within 24 Hours of Scheduled Pickup:</strong> Eligible
-              for up to a <strong className="text-[#FAF7F2]">50% refund of the rental fare</strong>{' '}
-              (excluding non-refundable payment gateway processing charges), subject to verification
-              by {BUSINESS_INFO.managerName} ({BUSINESS_INFO.managerRole}).
+              <strong className="text-[#FAF7F2]">Within 24 Hours of Pickup:</strong> A flat{' '}
+              <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong> will be deducted
+              from the base rental fare (the 2.36% online payment gateway processing fee is
+              non-refundable).
             </li>
             <li>
-              <strong className="text-[#FAF7F2]">No-Show or Failure to Present Original KYC:</strong>{' '}
-              No-shows after scheduled pickup time, or inability to present mandatory original
-              documents (Aadhaar, Driving Licence/Passport, signed cheque leaf, and security
-              deposit) at delivery, may result in cancellation deductions per rental terms.
+              <strong className="text-[#FAF7F2]">No-Show / After Pickup:</strong>{' '}
+              <strong className="text-[#FAF7F2]">No refund is applicable</strong> for no-shows,
+              cancellations after vehicle pickup, or failure to present mandatory original KYC
+              documents (Original Driving Licence &amp; Original Aadhaar Card — or IDP + original
+              Passport for foreign nationals — plus Original Ration Card or Original Passport, and
+              offline refundable security deposit) at delivery.
             </li>
           </ul>
         </div>
@@ -259,7 +262,7 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           </h3>
           <p className="text-sm">
             Once a cancellation refund is approved, it is initiated through Razorpay and credited
-            back strictly to the <strong className="text-[#FAF7F2]">original payment method</strong>{' '}
+            back strictly to the <strong className="text-[#FAF7F2]">original payment source</strong>{' '}
             (UPI, debit/credit card, or netbanking account) within{' '}
             <strong className="text-[#FAF7F2]">5–7 working days</strong>, depending on your bank or
             card issuer&apos;s settlement cycle.
@@ -271,14 +274,16 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
             4. Offline Refundable Security Deposit Return Terms
           </h3>
           <p className="text-sm">
-            The refundable security guarantee collected strictly offline at vehicle delivery (either
-            a <strong className="text-[#FAF7F2]">₹10,000 cash/bank deposit or a two-wheeler</strong>{' '}
-            along with the original KYC documents and signed cheque leaf) is{' '}
+            The offline refundable security deposit collected at vehicle delivery (either a{' '}
             <strong className="text-[#FAF7F2]">
-              returned immediately upon safe vehicle handover
+              ₹10,000 refundable deposit or a two-wheeler with original RC
+            </strong>
+            ) is held safely until trip completion and{' '}
+            <strong className="text-[#FAF7F2]">
+              refunded / returned post-inspection at our Tiruchirappalli hub
             </strong>{' '}
-            at our Tiruchirappalli office after settling any actual FASTag toll usage, excess
-            kilometres beyond 300 kms/24 hrs, late return hours, or verified vehicle damage.
+            after deducting any applicable repairs, excess kilometres beyond 300 kms/24 hrs, fuel
+            shortfall, actual FASTag tolls, late return hours, or traffic/parking fines.
           </p>
         </div>
 
@@ -306,7 +311,8 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
       <ul className="list-disc pl-5 space-y-2.5 text-sm">
         <li>
           <strong className="text-[#FAF7F2]">Standard Rental Cycle &amp; Allowance:</strong> 24 hours
-          with <strong className="text-[#FAF7F2]">300 kms included</strong> per 24-hour cycle.
+          with <strong className="text-[#FAF7F2]">300 kms included</strong> per 24-hour cycle. Base
+          rental fare excludes fuel and FASTag tolls.
         </li>
         <li>
           <strong className="text-[#FAF7F2]">After 300 kms (Per-km Excess Charges):</strong> Nissan
@@ -314,35 +320,107 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           Dzire ₹8/km · Renault Triber ₹7/km · Maruti Suzuki Ertiga ₹8/km · Mahindra Bolero ₹8/km.
         </li>
         <li>
+          <strong className="text-[#FAF7F2]">Fuel, Tolls &amp; Vehicle Substitution:</strong>{' '}
+          <strong className="text-[#FAF7F2]">Full-to-Full Fuel Policy</strong> — the vehicle will be
+          provided with a full tank of petrol/fuel at pickup and must be returned with a full tank
+          at drop-off. Base fare excludes fuel and FASTag tolls (settled transparently at return).
+          If a booked vehicle category is downgraded due to operational reasons, the fare difference
+          will be refunded.
+        </li>
+        <li>
           <strong className="text-[#FAF7F2]">Expected Mileage Reference:</strong> Magnite 18–20 km/L ·
           Fronx 20–22 km/L · Baleno 22–24 km/L · Dzire 22–24 km/L · Triber / Ertiga / Bolero 15–18
-          km/L. Fuel is borne by the customer.
+          km/L.
         </li>
         <li>
-          <strong className="text-[#FAF7F2]">Mandatory Original Documents at Delivery:</strong>{' '}
-          Original Aadhaar card, original Driving Licence or Passport, 1 signed cheque leaf, and an
-          offline refundable security guarantee (either a two-wheeler or ₹10,000 refundable
-          deposit).
+          <strong className="text-[#FAF7F2]">Mandatory Original Documents &amp; Offline Deposit:</strong>{' '}
+          <strong className="text-[#FAF7F2]">
+            Original Driving Licence &amp; Original Aadhaar Card
+          </strong>{' '}
+          (both originals are mandatory at vehicle delivery; foreign nationals must present a valid
+          International Driving Permit + original Passport),{' '}
+          <strong className="text-[#FAF7F2]">Original Ration Card OR Original Passport</strong>{' '}
+          (either original is mandatory), and an{' '}
+          <strong className="text-[#FAF7F2]">offline refundable security deposit</strong> of either{' '}
+          <strong className="text-[#FAF7F2]">₹10,000</strong> or a{' '}
+          <strong className="text-[#FAF7F2]">two-wheeler with original RC</strong> held safely until
+          trip completion and post-trip inspection.
         </li>
         <li>
-          <strong className="text-[#FAF7F2]">Pre-Booking &amp; Online Gateway Fee:</strong> Full trip
-          payment is required prior to delivery (no partial advances). Online Razorpay checkouts
-          include the transparent customer-borne payment gateway &amp; GST fee displayed prior to
-          payment so 100% of the rental fare settles to {BUSINESS_INFO.legalEntityName}.
+          <strong className="text-[#FAF7F2]">Authorized Lead Driver &amp; Prohibited Uses:</strong>{' '}
+          Only the verified lead driver is permitted to drive the vehicle, strictly for personal
+          use. Commercial taxi/hire operations, racing/stunts, towing, alcohol or drug consumption
+          (zero-tolerance), mobile phone usage while driving, carrying weapons or contraband,
+          passenger/luggage overloading, and driving outside India or into restricted zones are
+          strictly prohibited.
         </li>
         <li>
-          <strong className="text-[#FAF7F2]">FASTag Tolls &amp; Tariffs:</strong> FASTag toll charges
-          incurred during the trip are settled transparently upon return. Tariffs may vary during
-          peak festival periods.
+          <strong className="text-[#FAF7F2]">Pickup Inspection &amp; Key Handover:</strong>{' '}
+          Customers must inspect and test-drive the vehicle at pickup and report any pre-existing
+          scratches or dents with clear photos to{' '}
+          <a
+            href={`mailto:${BUSINESS_INFO.email}`}
+            className="text-[#FF8A2B] hover:text-[#FFB86C] hover:underline"
+          >
+            {BUSINESS_INFO.email}
+          </a>{' '}
+          at trip start. The rental trip officially ends only when the vehicle and keys are returned
+          at the designated Tiruchirappalli hub within agreed timings.
         </li>
         <li>
-          <strong className="text-[#FAF7F2]">Customer Responsibility &amp; Lawful Use:</strong>{' '}
-          Customers are responsible for traffic violations, accidents, recovery costs, and any
-          internal or external damage occurring during the rental period (including while parked).
-          Illegal, commercial sub-leasing, or criminal use of any rental vehicle is strictly
-          prohibited.
+          <strong className="text-[#FAF7F2]">Damage, Theft, Deposit Refund &amp; Force Majeure:</strong>{' '}
+          The customer is responsible for all repair, recovery, or loss costs for accidents, theft,
+          or internal/external vehicle damage occurring during possession. The refundable security
+          deposit is returned post-inspection after deducting any applicable repairs, excess km,
+          fuel shortfall, FASTag tolls, or fines. {BUSINESS_INFO.legalEntityName} is not liable for
+          delays or cancellations caused by force majeure events.
+        </li>
+        <li>
+          <strong className="text-[#FAF7F2]">Traffic Rules &amp; Parking Fines:</strong> The customer
+          is 100% liable for all traffic, signal-jump, overspeeding, toll-evasion, and no-parking
+          fines as well as towing charges incurred during the rental period, and must submit
+          official payment proof upon settlement.
+        </li>
+        <li>
+          <strong className="text-[#FAF7F2]">Pre-Booking &amp; Cancellation Policy:</strong> Full
+          trip payment is required prior to delivery (no partial advances). Online Razorpay
+          checkouts include the non-refundable 2.36% payment gateway &amp; GST fee. Cancellations{' '}
+          <strong className="text-[#FAF7F2]">more than 24 hours prior to pickup</strong> incur a
+          flat <strong className="text-[#FAF7F2]">₹500 cancellation fee</strong>; cancellations{' '}
+          <strong className="text-[#FAF7F2]">within 24 hours of pickup</strong> incur a flat{' '}
+          <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong> deducted from the base
+          rental fare. <strong className="text-[#FAF7F2]">No refund</strong> applies for no-shows or
+          after vehicle pickup. Approved refunds are processed back to the original payment source
+          within <strong className="text-[#FAF7F2]">5–7 working days</strong> via Razorpay.
+        </li>
+        <li>
+          <strong className="text-[#FAF7F2]">Governing Law &amp; Jurisdiction:</strong> These Terms
+          &amp; Conditions are governed by the laws of India, and any disputes shall be subject to
+          the exclusive jurisdiction of the courts in{' '}
+          <strong className="text-[#FAF7F2]">Tiruchirappalli, Tamil Nadu, India</strong>.
         </li>
       </ul>
+
+      <div className="bg-[#0B0806]/90 border border-[#FF8A2B]/25 rounded-2xl p-5 space-y-3 text-xs sm:text-sm">
+        <h3 className="text-[#FAF7F2] font-semibold text-base">Vehicle Offers &amp; Discounts</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {RENTAL_OFFERS.map((offer) => (
+            <div
+              key={offer.title}
+              className="rounded-xl bg-white/[0.03] border border-[#FF8A2B]/18 p-3.5 space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#FAF7F2]">{offer.title}</span>
+                <span className="font-mono text-xs font-bold text-[#FFB86C] shrink-0">
+                  {offer.badge}
+                </span>
+              </div>
+              <p className="text-xs text-[#A89E96]">{offer.description}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-[#8F857D] pt-1">Note: {RENTAL_OFFERS_NOTE}</p>
+      </div>
 
       <div className="bg-[#0B0806]/90 border border-[#FF8A2B]/20 rounded-2xl p-4 text-xs sm:text-sm text-[#C9BEB2] space-y-1">
         <p className="font-semibold text-[#FAF7F2]">{BUSINESS_INFO.fullLegalBrandName}</p>

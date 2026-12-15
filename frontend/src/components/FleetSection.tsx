@@ -22,10 +22,16 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Tag,
   User,
   Users,
 } from 'lucide-react';
-import { BUSINESS_INFO, PICKUP_LOCATIONS } from '../data/fleetPresets';
+import {
+  BUSINESS_INFO,
+  PICKUP_LOCATIONS,
+  RENTAL_OFFERS,
+  RENTAL_OFFERS_NOTE,
+} from '../data/fleetPresets';
 import { apiUrl } from '../lib/api';
 import type {
   CarSearchCriteria,
@@ -1258,16 +1264,44 @@ export function FleetSection({
                     <li className="flex items-start gap-2.5">
                       <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
                       <span>
-                        <strong className="text-[#0B0908]">Original Documents &amp; Offline Deposit:</strong> Original Aadhaar card, original Driving Licence or Passport, one signed cheque leaf, and an offline refundable security deposit (₹10,000 refundable deposit or a two-wheeler) must be provided at vehicle delivery.
+                        <strong className="text-[#0B0908]">Full-to-Full Fuel Policy:</strong> The vehicle will be provided with a <strong className="text-[#0B0908]">full tank of petrol/fuel</strong> at pickup and <strong className="text-[#0B0908]">must be returned with a full tank</strong> at drop-off.
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">
                       <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
                       <span>
-                        <strong className="text-[#0B0908]">Cancellation &amp; Refund Policy:</strong> Cancellations made prior to scheduled pickup qualify for a <strong>50% refund of the base rental fare</strong>. The <strong>2.36% online payment gateway fee is non-refundable</strong>. There is <strong>no refund for no-shows or after scheduled pickup</strong>. Approved refunds are processed within <strong>5–7 working days</strong> via Razorpay.
+                        <strong className="text-[#0B0908]">Original Documents &amp; Offline Deposit:</strong> <strong className="text-[#0B0908]">Original Driving Licence &amp; Original Aadhaar Card</strong> (both originals mandatory; foreign nationals must present a valid International Driving Permit + original Passport), <strong className="text-[#0B0908]">Original Ration Card OR Original Passport</strong> (either original mandatory), plus an offline refundable security deposit of either <strong className="text-[#0B0908]">₹10,000</strong> or a <strong className="text-[#0B0908]">two-wheeler with original RC</strong> held safely until post-trip inspection.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong className="text-[#0B0908]">Cancellation &amp; Refund Policy:</strong> Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong> deducted from the base rental fare (the <strong>2.36% online payment gateway processing fee is non-refundable</strong>). <strong className="text-[#0B0908]">No refund</strong> applies for no-shows or after vehicle pickup. Approved refunds are processed back to the original payment source within <strong>5–7 working days</strong> via Razorpay.
                       </span>
                     </li>
                   </ul>
+
+                  {/* Vehicle Offers & Discounts Summary */}
+                  <div className="pt-3 border-t border-black/[0.08] space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0B0908]">
+                      <Tag className="w-3.5 h-3.5 text-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>Vehicle Offers &amp; Discounts</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {RENTAL_OFFERS.map((offer) => (
+                        <div
+                          key={offer.title}
+                          className="rounded-xl bg-[#FAF8F5] border border-black/[0.07] px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <span className="font-medium text-[#1C1714]">{offer.title}</span>
+                          <span className="font-mono font-bold text-[#D95B0E] shrink-0">
+                            {offer.badge}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[#766D66]">Note: {RENTAL_OFFERS_NOTE}</p>
+                  </div>
 
                   <div className="pt-3 border-t border-black/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold">
                     <a

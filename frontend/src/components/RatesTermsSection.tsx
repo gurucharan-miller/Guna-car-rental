@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { ArrowUpRight } from 'lucide-react';
-import { RENTAL_TERMS } from '../data/fleetPresets';
+import { ArrowUpRight, Tag } from 'lucide-react';
+import { RENTAL_OFFERS, RENTAL_OFFERS_NOTE, RENTAL_TERMS } from '../data/fleetPresets';
 import type { VehicleRecord } from '../types/rental';
 import { formatINR } from '../utils/rental';
 import {
@@ -217,6 +217,48 @@ export function RatesTermsSection({
             </div>
           </StaggerReveal>
         </div>
+
+        {/* Vehicle Offers & Discounts Obsidian Bento Block */}
+        <StaggerReveal index={2} stepDelay={0.08} className="mt-6">
+          <div className="obsidian-bento-featured rounded-3xl p-7 sm:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center shrink-0">
+                  <Tag className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#FF9A3C] tracking-wide">
+                    Special Self-Drive Savings
+                  </p>
+                  <h3 className="text-lg sm:text-xl font-bold text-[#FAF7F2]">
+                    Vehicle Offers &amp; Discounts
+                  </h3>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {RENTAL_OFFERS.map((offer) => (
+                <div
+                  key={offer.title}
+                  className="bg-[#0B0806]/90 border border-[#FF8A2B]/22 rounded-2xl p-4 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide bg-[#FF8A2B]/16 text-[#FFB86C] border border-[#FF8A2B]/35 mb-3">
+                      {offer.badge}
+                    </span>
+                    <h4 className="text-sm font-bold text-[#FAF7F2]">{offer.title}</h4>
+                  </div>
+                  <p className="text-xs text-[#A89E96] leading-relaxed">{offer.description}</p>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-5 pt-4 border-t border-[#FF8A2B]/15 text-xs text-[#9E938A]">
+              Note: {RENTAL_OFFERS_NOTE}
+            </p>
+          </div>
+        </StaggerReveal>
 
         {onBookNow && (
           <div className="mt-12 text-center">

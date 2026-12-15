@@ -90,7 +90,7 @@ const HOW_IT_WORKS_STEPS = [
     number: '03',
     title: 'Verify Original Documents at Delivery',
     description:
-      'Present your original Aadhaar card, driving licence or passport, signed cheque leaf, and either a two-wheeler or ₹10,000 security deposit.',
+      'Present your original Driving Licence & original Aadhaar card (or IDP + Passport for foreign nationals), original Ration Card or Passport, and either a ₹10,000 refundable deposit or a two-wheeler with original RC.',
   },
   {
     number: '04',
