@@ -8,6 +8,22 @@ export const AUTHORIZED_RESET_EMAILS = new Set([
   'gunaselfdrive@gmail.com',
 ]);
 
+export function getAuthorizedAdminEmails(): Set<string> {
+  const combined = new Set(AUTHORIZED_RESET_EMAILS);
+  const envList = String(process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+  for (const email of envList) {
+    combined.add(email);
+  }
+  return combined;
+}
+
+export function isAuthorizedAdminEmail(email: string): boolean {
+  return getAuthorizedAdminEmails().has(email.trim().toLowerCase());
+}
+
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_VERIFY_ATTEMPTS = 5;
 const SEND_RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes

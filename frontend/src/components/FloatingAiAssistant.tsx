@@ -147,7 +147,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
         .filter((m) => m.id !== 'welcome')
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const res = await fetch(apiUrl('/api/ai/car-assistant'), {
+      const res = await fetch(apiUrl('/api/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -165,7 +165,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
       if (!res.ok || !data.reply) {
         setErrorText(
           data.error ||
-            'Could not reach GUNA AI right now. You can call Vijay directly at 95976 83160.',
+            `Could not reach GUNA AI right now. You can call Vijay directly at ${BUSINESS_INFO.phones.join(' / ')}.`,
         );
         return;
       }
@@ -181,7 +181,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
       ]);
     } catch {
       setErrorText(
-        'Network error while contacting GUNA AI. Please try again or call 95976 83160.',
+        `Network error while contacting GUNA AI. Please try again or call ${BUSINESS_INFO.phones.join(' / ')}.`,
       );
     } finally {
       setSending(false);

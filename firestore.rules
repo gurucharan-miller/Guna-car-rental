@@ -81,6 +81,7 @@ service cloud.firestore {
           'published', 'primaryPhotoUrl', 'photos', 'notes',
           'availabilityStatus', 'availableAfterDateTime',
           'availabilityNote', 'availabilityUpdatedAt',
+          'liveTrackingUrl',
           'createdAt', 'updatedAt'
         ])
         && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
@@ -105,6 +106,7 @@ service cloud.firestore {
         && (!('availableAfterDateTime' in data) || (data.availableAfterDateTime is string && data.availableAfterDateTime.size() <= 40))
         && (!('availabilityNote' in data) || (data.availabilityNote is string && data.availabilityNote.size() <= 160))
         && (!('availabilityUpdatedAt' in data) || (data.availabilityUpdatedAt is string && data.availabilityUpdatedAt.size() <= 40))
+        && (!('liveTrackingUrl' in data) || (data.liveTrackingUrl is string && data.liveTrackingUrl.size() <= 500 && (data.liveTrackingUrl == '' || data.liveTrackingUrl.matches('^https://.+'))))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -236,6 +238,7 @@ service cloud.firestore {
           'published', 'primaryPhotoUrl', 'photos', 'notes',
           'availabilityStatus', 'availableAfterDateTime',
           'availabilityNote', 'availabilityUpdatedAt',
+          'liveTrackingUrl',
           'updatedAt'
         ])
         && isAdmin();

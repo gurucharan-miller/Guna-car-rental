@@ -23,20 +23,22 @@ import {
   Car,
   Check,
   Clock,
-  Copy,
   CreditCard,
   Edit3,
   Eye,
   EyeOff,
+  Gauge,
   ImagePlus,
   IndianRupee,
   Loader2,
   Lock,
   LogOut,
   Mail,
+  MapPin,
   Navigation,
   Phone,
   Plus,
+  Power,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -153,6 +155,7 @@ interface VehicleFormState {
   published: boolean;
   photos: VehiclePhoto[];
   notes: string;
+  liveTrackingUrl: string;
 }
 
 function emptyVehicleForm(): VehicleFormState {
@@ -174,12 +177,27 @@ function emptyVehicleForm(): VehicleFormState {
     published: true,
     photos: [],
     notes: '',
+    liveTrackingUrl: '',
   };
 }
 
-const WHEELSEYE_PORTAL_URL = 'https://wheelseye.com/careersWhen';
-const WHEELSEYE_ACCOUNT_NUMBER = '9942256281';
-const WHEELSEYE_ACCOUNT_DISPLAY = '+91 99422 56281';
+interface GpsVehicleTelemetry {
+  vehicleNumber: string;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number;
+  ignition: 'ON' | 'OFF';
+  status: 'moving' | 'idle' | 'parked';
+  address: string;
+  lastUpdated: string;
+}
+
+interface GpsLiveApiResponse {
+  configured?: boolean;
+  vehicles?: GpsVehicleTelemetry[];
+  fetchedAt?: string;
+  error?: string;
+}
 
 export function AdminDashboard({
   initialTab = 'fleet',
@@ -195,43 +213,11 @@ export function AdminDashboard({
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [copiedWheelsEyeNumber, setCopiedWheelsEyeNumber] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleCopyWheelsEyeNumber = useCallback(async () => {
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(WHEELSEYE_ACCOUNT_NUMBER);
-      } else {
-        const tempInput = document.createElement('textarea');
-        tempInput.value = WHEELSEYE_ACCOUNT_NUMBER;
-        tempInput.setAttribute('readonly', '');
-        tempInput.style.position = 'fixed';
-        tempInput.style.opacity = '0';
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-      }
-      setCopiedWheelsEyeNumber(true);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopiedWheelsEyeNumber(false);
-      }, 2000);
-    } catch {
-      setCopiedWheelsEyeNumber(false);
-    }
-  }, []);
+  const [gpsVehicles, setGpsVehicles] = useState<GpsVehicleTelemetry[]>([]);
+  const [gpsConfigured, setGpsConfigured] = useState<boolean | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsLastFetchedAt, setGpsLastFetchedAt] = useState<string | null>(null);
 
   // Forgot Password via Gmail SMTP state
   const [resetView, setResetView] = useState<'login' | 'request' | 'verify-otp' | 'done' | 'oob'>(
@@ -385,6 +371,46 @@ export function AdminDashboard({
     });
     return unsubscribe;
   }, []);
+
+  const fetchLiveGpsTelemetry = useCallback(async () => {
+    if (!user || !isAdminUser || !is2FAVerified) return;
+    setGpsLoading(true);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch(apiUrl('/api/admin/gps/live'), {
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+      const data = (await res.json().catch(() => ({}))) as GpsLiveApiResponse;
+
+      if (!res.ok) {
+        if (typeof data.configured === 'boolean') {
+          setGpsConfigured(data.configured);
+        }
+        setGpsError(data.error || 'Unable to refresh live GPS telemetry right now.');
+        return;
+      }
+
+      setGpsConfigured(Boolean(data.configured));
+      setGpsVehicles(Array.isArray(data.vehicles) ? data.vehicles : []);
+      setGpsLastFetchedAt(data.fetchedAt || new Date().toISOString());
+      setGpsError(null);
+    } catch {
+      setGpsError('Network error while checking live GPS telemetry.');
+    } finally {
+      setGpsLoading(false);
+    }
+  }, [user, isAdminUser, is2FAVerified]);
+
+  useEffect(() => {
+    if (!user || !isAdminUser || !is2FAVerified) return;
+    void fetchLiveGpsTelemetry();
+    const intervalId = window.setInterval(() => {
+      void fetchLiveGpsTelemetry();
+    }, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [user, isAdminUser, is2FAVerified, fetchLiveGpsTelemetry]);
 
   const loadEnquiries = useCallback(async () => {
     if (!isAdminUser) return;
@@ -754,6 +780,7 @@ export function AdminDashboard({
       published: vehicle.published,
       photos: vehicle.photos ?? [],
       notes: vehicle.notes ?? '',
+      liveTrackingUrl: vehicle.liveTrackingUrl ?? '',
     });
     setConfirmDeleteVehicleId(null);
     setFeedbackMessage(null);
@@ -1088,6 +1115,12 @@ export function AdminDashboard({
       return;
     }
 
+    const trimmedLiveTrackingUrl = formState.liveTrackingUrl.trim();
+    if (trimmedLiveTrackingUrl && !/^https:\/\/.+/i.test(trimmedLiveTrackingUrl)) {
+      setErrorBanner('Live Tracking Share URL must start with https://.');
+      return;
+    }
+
     const primaryPhoto = formState.photos.find((p) => p.isPrimary) ?? formState.photos[0];
     const primaryPhotoUrl = primaryPhoto ? primaryPhoto.url : '';
 
@@ -1112,6 +1145,7 @@ export function AdminDashboard({
       primaryPhotoUrl,
       photos: formState.photos.slice(0, 12),
       notes: sanitizeText(formState.notes, 400),
+      liveTrackingUrl: trimmedLiveTrackingUrl.slice(0, 500),
       updatedAt: serverTimestamp(),
     };
 
@@ -1618,7 +1652,55 @@ export function AdminDashboard({
                   </div>
                 )}
 
-                <form onSubmit={handleEmailSignIn} className="mt-6 space-y-4">
+                {/* Primary Recommended Google Sign-In */}
+                <div className="mt-6 space-y-2.5">
+                  <motion.button
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.99 }}
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => void handleGoogleSignIn()}
+                    className="btn-amber-pill w-full h-12 inline-flex items-center justify-center gap-2.5 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#EA4335"
+                          d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M3.5 7.3l3.2 2.3C7.6 7.5 9.6 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 8.2 2.4 5 4.5 3.5 7.3z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M12 21.6c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.4 8.8 5.4z"
+                        />
+                        <path
+                          fill="#4285F4"
+                          d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3.1l2.9 2.4c1.7-1.6 3-4.1 3-7.8z"
+                        />
+                      </svg>
+                    </span>
+                    <span>{signingIn ? 'Signing In...' : 'Continue with Google'}</span>
+                  </motion.button>
+                  <p className="text-[11px] text-center text-[#C9BEB2] leading-relaxed px-2">
+                    Recommended for authorized admins (
+                    <span className="text-[#FFB86C] font-medium">gunaselfdrive@gmail.com</span>) — no
+                    separate website password required.
+                  </p>
+                </div>
+
+                {/* Divider */}
+                <div className="my-5 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                  <span className="text-[11px] font-medium uppercase tracking-widest text-[#8F857D]">
+                    Or sign in with email &amp; password
+                  </span>
+                  <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                </div>
+
+                <form onSubmit={handleEmailSignIn} className="space-y-4">
                   <div>
                     <label
                       htmlFor="admin-login-email"
@@ -1700,51 +1782,12 @@ export function AdminDashboard({
                     whileTap={{ scale: 0.99 }}
                     type="submit"
                     disabled={signingIn}
-                    className="btn-amber-pill mt-2 w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                    className="btn-obsidian-pill mt-2 w-full h-11 inline-flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60 cursor-pointer"
                   >
-                    <span>{signingIn ? 'Signing In...' : 'Sign In'}</span>
+                    <span>{signingIn ? 'Signing In...' : 'Sign In with Email'}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </motion.button>
                 </form>
-
-                {/* Divider */}
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                  <span className="text-[11px] font-medium uppercase tracking-widest text-[#8F857D]">
-                    Or sign in with
-                  </span>
-                  <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                </div>
-
-                {/* Google Sign-In Button */}
-                <motion.button
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.99 }}
-                  type="button"
-                  disabled={signingIn}
-                  onClick={() => void handleGoogleSignIn()}
-                  className="btn-obsidian-pill w-full h-11 inline-flex items-center justify-center gap-2.5 text-sm font-medium disabled:opacity-60 cursor-pointer"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="#EA4335"
-                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M3.5 7.3l3.2 2.3C7.6 7.5 9.6 6 12 6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 8.2 2.4 5 4.5 3.5 7.3z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M12 21.6c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.4 8.8 5.4z"
-                    />
-                    <path
-                      fill="#4285F4"
-                      d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3.1l2.9 2.4c1.7-1.6 3-4.1 3-7.8z"
-                    />
-                  </svg>
-                  <span>Google</span>
-                </motion.button>
 
                 <div className="mt-6 text-center">
                   <button
@@ -1907,16 +1950,24 @@ export function AdminDashboard({
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <a
-              href={WHEELSEYE_PORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-obsidian-pill inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#FFD29D] hover:text-white whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById('live-gps-panel')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                void fetchLiveGpsTelemetry();
+              }}
+              className="btn-obsidian-pill inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#FFD29D] hover:text-white whitespace-nowrap cursor-pointer"
             >
               <Navigation className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
-              <span>WheelsEye GPS</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
-            </a>
+              <span>Live GPS</span>
+              {gpsVehicles.length > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 tabular-nums">
+                  {gpsVehicles.length}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={onBackToHome}
@@ -2026,73 +2077,203 @@ export function AdminDashboard({
           />
         </div>
 
-        {/* Live GPS Tracking (WheelsEye) Fleet Login Card */}
+        {/* Always-On Live Fleet GPS Tracking (WheelsEye Pull API v1 + Per-Car Share Links) */}
         <section
-          aria-label="WheelsEye Live GPS Tracking"
-          className="obsidian-bento-glow rounded-3xl p-5 sm:p-6"
+          id="live-gps-panel"
+          aria-label="Live Fleet GPS Tracking"
+          className="obsidian-bento-glow rounded-3xl p-5 sm:p-6 space-y-5"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4 min-w-0">
               <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center shrink-0 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
                 <Navigation className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#FF9A3C] tracking-wide">
-                  Fleet Telemetry &amp; Tracking
-                </p>
-                <h2 className="text-base sm:text-lg font-bold text-[#FAF7F2] mt-0.5">
-                  Live GPS Tracking (WheelsEye)
-                </h2>
-                <p className="text-xs sm:text-sm text-[#A89E96] mt-1 leading-relaxed">
-                  Copy your registered mobile number below and sign in via OTP on WheelsEye to view live vehicle locations.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
-              <div className="flex items-center justify-between sm:justify-start gap-3 px-4 py-2.5 rounded-2xl bg-[#0B0806]/90 border border-[#FF8A2B]/22">
-                <div>
-                  <p className="text-[11px] text-[#8F857D]">Registered Account</p>
-                  <p className="font-mono tabular-nums text-sm font-bold text-[#FAF7F2]">
-                    {WHEELSEYE_ACCOUNT_DISPLAY}{' '}
-                    <span className="text-xs font-normal text-[#A89E96]">
-                      ({WHEELSEYE_ACCOUNT_NUMBER})
-                    </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold text-[#FF9A3C] tracking-wide">
+                    Always-On Fleet Telemetry
                   </p>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>Auto-refreshes every 30s</span>
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyWheelsEyeNumber()}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
-                    copiedWheelsEyeNumber
-                      ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/45'
-                      : 'bg-white/[0.05] text-[#E7DED4] border-white/[0.12] hover:border-[#FF8A2B]/50 hover:text-white'
-                  }`}
-                >
-                  {copiedWheelsEyeNumber ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                      <span>Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
-                      <span>Copy Number</span>
-                    </>
-                  )}
-                </button>
+                <h2 className="text-base sm:text-lg font-bold text-[#FAF7F2] mt-0.5">
+                  Live Fleet GPS Tracking (WheelsEye)
+                </h2>
+                <p className="text-xs text-[#A89E96] mt-0.5">
+                  {gpsLastFetchedAt
+                    ? `Last synced ${formatFriendlyDateTime(gpsLastFetchedAt)}`
+                    : 'Live vehicle speed, ignition, address & Google Maps pins without OTP logins.'}
+                </p>
               </div>
-
-              <a
-                href={WHEELSEYE_PORTAL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-3 text-xs sm:text-sm font-semibold whitespace-nowrap"
-              >
-                <span>Login to WheelsEye GPS</span>
-                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </a>
             </div>
+
+            <button
+              type="button"
+              onClick={() => void fetchLiveGpsTelemetry()}
+              disabled={gpsLoading}
+              className="btn-obsidian-pill inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold whitespace-nowrap self-start sm:self-auto cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#FF8A2B] ${gpsLoading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{gpsLoading ? 'Syncing GPS...' : 'Refresh Now'}</span>
+            </button>
+          </div>
+
+          {gpsError && (
+            <div className="rounded-2xl bg-red-500/12 border border-red-400/30 px-4 py-3 text-xs text-red-200 flex flex-wrap items-center justify-between gap-3">
+              <span>{gpsError}</span>
+              <button
+                type="button"
+                onClick={() => void fetchLiveGpsTelemetry()}
+                className="font-semibold text-[#FFB86C] hover:underline cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {gpsConfigured === false ? (
+            <div className="rounded-2xl bg-[#FF8A2B]/10 border border-[#FF8A2B]/30 px-4 py-3.5 text-xs text-[#E7DED4] leading-relaxed">
+              <p className="font-semibold text-[#FFB86C]">
+                WheelsEye Pull API Token Pending in Render
+              </p>
+              <p className="mt-1 text-[#C9BEB2]">
+                Paste your <code className="px-1.5 py-0.5 rounded bg-black/40 text-[#FFD29D]">WHEELSEYE_ACCESS_TOKEN</code> (and{' '}
+                <code className="px-1.5 py-0.5 rounded bg-black/40 text-[#FFD29D]">WHEELSEYE_API_URL</code> if custom) into{' '}
+                <strong>Render → Environment</strong> to stream live GPS speed, ignition, and map
+                pins automatically every 30 seconds. Meanwhile, use the{' '}
+                <strong>Per-Car Live Tracking Share Links</strong> below.
+              </p>
+            </div>
+          ) : gpsConfigured === true && gpsVehicles.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {gpsVehicles.map((item) => {
+                const statusStyles =
+                  item.status === 'moving'
+                    ? 'bg-emerald-500/18 text-emerald-300 border-emerald-400/35'
+                    : item.status === 'idle'
+                      ? 'bg-amber-500/18 text-amber-300 border-amber-400/35'
+                      : 'bg-white/10 text-[#C9BEB2] border-white/15';
+                const statusLabel =
+                  item.status === 'moving'
+                    ? 'Moving'
+                    : item.status === 'idle'
+                      ? 'Idle'
+                      : 'Parked';
+                const hasCoords = item.latitude !== null && item.longitude !== null;
+                const mapPinUrl = hasCoords
+                  ? `https://www.google.com/maps?q=${encodeURIComponent(`${item.latitude},${item.longitude}`)}`
+                  : null;
+
+                return (
+                  <div
+                    key={item.vehicleNumber}
+                    className="rounded-2xl bg-[#0B0806]/90 border border-[#FF8A2B]/20 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold text-[#FAF7F2] tracking-wide truncate">
+                          {item.vehicleNumber}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusStyles}`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-xs text-[#D6CBC0] tabular-nums">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Gauge className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                          <span>{item.speedKmh} km/h</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Power
+                            className={`w-3.5 h-3.5 ${
+                              item.ignition === 'ON' ? 'text-emerald-400' : 'text-[#8F857D]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>Ignition {item.ignition}</span>
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-[#A89E96] flex items-start gap-1.5 leading-relaxed">
+                        <MapPin className="w-3.5 h-3.5 text-[#FF8A2B] shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{item.address || 'Location address unavailable'}</span>
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#8F857D] truncate">
+                        {item.lastUpdated
+                          ? formatFriendlyDateTime(item.lastUpdated) || item.lastUpdated
+                          : 'Just now'}
+                      </span>
+                      {mapPinUrl && (
+                        <a
+                          href={mapPinUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-amber-pill inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0"
+                        >
+                          <span>View Live Map Pin</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : gpsConfigured === true && !gpsLoading && !gpsError ? (
+            <div className="rounded-2xl bg-[#0B0806]/80 border border-white/10 px-4 py-3 text-xs text-[#A89E96]">
+              Connected to WheelsEye Pull API. Waiting for active vehicle telemetry records.
+            </div>
+          ) : null}
+
+          {/* Backup Method: Per-Car Direct Live Share Links */}
+          <div className="pt-4 border-t border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <p className="text-xs font-semibold text-[#E7DED4]">
+                Per-Car Live Tracking Share Links (Backup — No OTP Required)
+              </p>
+              <span className="text-[11px] text-[#8F857D]">
+                Edit any car below to paste its WheelsEye share link
+              </span>
+            </div>
+
+            {vehicles.some((v) => v.liveTrackingUrl && /^https:\/\/.+/i.test(v.liveTrackingUrl)) ? (
+              <div className="flex flex-wrap gap-2">
+                {vehicles
+                  .filter((v) => v.liveTrackingUrl && /^https:\/\/.+/i.test(v.liveTrackingUrl))
+                  .map((v) => (
+                    <a
+                      key={v.id}
+                      href={v.liveTrackingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-obsidian-pill inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#FFD29D] hover:text-white"
+                    >
+                      <Navigation className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                      <span>
+                        {v.make} {v.model}
+                      </span>
+                      <span className="text-[#FF9A3C]">· Track Live</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                    </a>
+                  ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#8F857D]">
+                No per-car share URLs saved yet. Click <strong>Edit</strong> on any car card to add
+                its direct WheelsEye live-share URL.
+              </p>
+            )}
           </div>
         </section>
 
@@ -2291,7 +2472,20 @@ export function AdminDashboard({
                           </div>
 
                           <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {vehicle.liveTrackingUrl &&
+                                /^https:\/\/.+/i.test(vehicle.liveTrackingUrl) && (
+                                  <a
+                                    href={vehicle.liveTrackingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1.5 text-xs font-semibold rounded-full bg-[#FF8A2B]/15 text-[#FFB86C] hover:bg-[#FF8A2B]/25 border border-[#FF8A2B]/35 inline-flex items-center gap-1 transition-colors"
+                                  >
+                                    <Navigation className="w-3 h-3" aria-hidden="true" />
+                                    <span>Track Live</span>
+                                    <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                                  </a>
+                                )}
                               <button
                                 type="button"
                                 onClick={() => startEditingVehicle(vehicle)}
@@ -2787,6 +2981,26 @@ export function AdminDashboard({
                     onChange={(e) => setFormState((s) => ({ ...s, notes: e.target.value }))}
                     placeholder="Highlight comfort, luggage space, or highway suitability..."
                     className="obsidian-input w-full p-3 text-sm rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="vehicle-live-tracking-url"
+                    className="block text-xs font-semibold text-[#E7DED4] mb-1"
+                  >
+                    Live Tracking Share URL (Optional — WheelsEye)
+                  </label>
+                  <input
+                    id="vehicle-live-tracking-url"
+                    type="url"
+                    maxLength={500}
+                    value={formState.liveTrackingUrl}
+                    onChange={(e) =>
+                      setFormState((s) => ({ ...s, liveTrackingUrl: e.target.value }))
+                    }
+                    placeholder="https://... (paste direct WheelsEye live-share link for Track Live)"
+                    className="obsidian-input w-full h-10 px-3 text-sm rounded-xl"
                   />
                 </div>
 

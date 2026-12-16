@@ -308,30 +308,58 @@ export const DESTINATIONS_FROM_TRICHY: DestinationRoute[] = [
 
 export const RENTAL_TERMS = {
   pricingAndBilling: [
-    'Rental period: 24 hours with 300 kms included.',
+    'Rental period: 24 hours with 300 kms included. Base fare excludes fuel and FASTag tolls.',
+    'Full-to-Full Fuel Policy: The vehicle will be provided with a full tank of petrol/fuel at pickup and must be returned with a full tank at drop-off.',
     'After 300 kms (Per km): Magnite ₹6/km · Fronx ₹7/km · Baleno ₹8/km · Dzire ₹8/km · Triber ₹7/km · Ertiga ₹8/km · Bolero ₹8/km.',
     'Mileage: Magnite 18 to 20 km/L · Fronx 20 to 22 km/L · Baleno 22 to 24 km/L · Dzire 22 to 24 km/L · Triber 15 to 18 km/L · Ertiga 15 to 18 km/L · Bolero 15 to 18 km/L.',
-    'Tariffs may vary by vehicle model, rental duration, and festival periods.',
-    'FASTag toll charges incurred during the trip are settled at vehicle return.',
+    'Vehicle Substitution: If a booked vehicle category is downgraded due to operational reasons, the fare difference will be refunded transparently.',
+    'FASTag toll charges incurred during the trip are settled at vehicle return. Tariffs may vary during peak festival periods.',
   ],
   bookingAndCancellation: [
     'Full trip payment is required for pre-booking before vehicle delivery; partial advance payments are not accepted.',
-    'Cancellations requested 24+ hours before scheduled pickup qualify for a 100% rental fare refund (excluding non-refundable payment gateway processing fees) or free rescheduling.',
-    'Cancellations within 24 hours of scheduled pickup qualify for up to a 50% rental fare refund, subject to policy verification by Manager Vijay.',
-    'Approved online refunds are processed back to the original Razorpay payment method within 5–7 working days.',
+    'More than 24 Hours Prior to Pickup: A flat ₹500 cancellation fee will be deducted from the base rental fare (the 2.36% online payment gateway processing fee is non-refundable).',
+    'Within 24 Hours of Pickup: A flat ₹1,000 cancellation fee will be deducted from the base rental fare (the 2.36% online payment gateway processing fee is non-refundable).',
+    'No-Show / After Pickup: No refund is applicable for no-shows or cancellations after vehicle pickup.',
+    'Refund Timeline: Approved refunds are processed back to the original payment source within 5–7 working days via Razorpay.',
   ],
   documentsAndDeposit: [
-    'Original Aadhaar card must be presented at vehicle delivery.',
-    'Original Driving Licence or Passport must be presented at delivery.',
-    'One signed cheque leaf is required at handover.',
-    'Offline refundable security guarantee: either a two-wheeler or a ₹10,000 refundable deposit collected at delivery and returned immediately upon safe vehicle handover after FASTag and excess-km settlement.',
+    'Original Driving Licence & Original Aadhaar Card: Both originals are mandatory at vehicle delivery (foreign nationals must present a valid International Driving Permit + original Passport).',
+    'Original Ration Card OR Original Passport: Either original document is mandatory at vehicle delivery.',
+    'Offline Refundable Security Deposit: Either a ₹10,000 refundable deposit or a two-wheeler with original RC held safely until trip completion and post-trip inspection.',
   ],
   responsibilityAndUsage: [
-    'Customers are responsible for accidents and any internal or external vehicle damage during the rental period.',
-    'Customers are responsible for vehicle recovery costs and for damage occurring while the vehicle is idle.',
-    'Illegal or criminal use of any GUNA rental vehicle is strictly prohibited.',
+    'Authorized Lead Driver & Personal Use Only: Only the verified lead driver may operate the vehicle for personal use. Commercial taxi use, racing, towing, alcohol/drugs (zero tolerance), mobile phone use while driving, weapons/contraband, overloading, or driving outside India / restricted zones are strictly prohibited.',
+    'Pickup Inspection & Key Handover: Inspect and test-drive at pickup, report any pre-existing scratches with photos to gunaselfdrive@gmail.com at trip start, and return keys at the designated hub within agreed timings to end the trip.',
+    'Damage, Theft, Deposit Refund & Force Majeure: Customers are responsible for repair/loss costs during possession; security deposits are refunded post-inspection after deducting repairs, excess km, fuel, tolls, or fines. Company is not liable for force majeure delays.',
+    'Traffic Rules & Parking Fines: Customers are 100% liable for all traffic, signal, speed, toll, no-parking fines, and towing charges and must submit payment proof. Exclusive jurisdiction: Tiruchirappalli, Tamil Nadu, India.',
   ],
 };
+
+export const RENTAL_OFFERS = [
+  {
+    title: 'Welcome Offer (New Customers)',
+    badge: '5% OFF',
+    description: '5% discount on total rental amount for new customers.',
+  },
+  {
+    title: 'More than 3 Days Rental',
+    badge: '10% OFF',
+    description: '10% discount on rental amount for trips over 3 days.',
+  },
+  {
+    title: 'More than 7 Days Rental',
+    badge: '20% OFF',
+    description: '20% discount on rental amount for trips over 7 days.',
+  },
+  {
+    title: 'Monthly Booking',
+    badge: '30% OFF',
+    description: '30% discount on rental amount for monthly self-drive bookings.',
+  },
+] as const;
+
+export const RENTAL_OFFERS_NOTE =
+  'Offers apply to the base rental tariff and cannot be combined unless specified at confirmation.';
 
 export const TESTIMONIALS = [
   {
@@ -358,7 +386,7 @@ export const FAQ_ITEMS = [
   {
     question: 'What original documents and deposit are needed at vehicle delivery?',
     answer:
-      'At handover, please bring your original Aadhaar card, original driving licence or passport, a signed cheque leaf, and either a two-wheeler or a ₹10,000 security deposit.',
+      'Both Original Driving Licence & Original Aadhaar Card are mandatory (foreign nationals must present a valid International Driving Permit + original Passport), plus Original Ration Card OR Original Passport, and an offline refundable security deposit of either ₹10,000 or a two-wheeler with original RC held safely until post-trip inspection.',
   },
   {
     question: 'How is the 24-hour rental period and 300 km limit calculated?',
@@ -378,7 +406,7 @@ export const FAQ_ITEMS = [
   {
     question: 'What is the cancellation and refund policy?',
     answer:
-      'Cancellations 24+ hours before pickup qualify for a full rental fare refund (excluding non-refundable gateway fees) or free rescheduling. Cancellations within 24 hours of pickup qualify for up to a 50% rental fare refund. Approved Razorpay refunds take 5–7 working days back to the original payment source, and offline security deposits (₹10,000 or two-wheeler) are returned immediately at vehicle handover. Call Vijay on 95976 83160 for assistance.',
+      'For cancellations more than 24 hours prior to pickup, a flat ₹500 cancellation fee is deducted from the base rental fare. For cancellations within 24 hours of pickup, a flat ₹1,000 cancellation fee is deducted from the base rental fare. The 2.36% online payment gateway processing fee is non-refundable, and there is no refund for no-shows or cancellations after pickup. Approved refunds are processed within 5–7 working days via Razorpay. Call Vijay on 95976 83160 for assistance.',
   },
   {
     question: 'How are FASTag toll charges handled?',

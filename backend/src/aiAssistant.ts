@@ -1,5 +1,12 @@
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration } from '@google/genai';
-import { BUSINESS_INFO, PICKUP_LOCATIONS } from './shared/fleetPresets.ts';
+import {
+  BUSINESS_INFO,
+  CONFIRMED_FLEET_PRESETS,
+  PICKUP_LOCATIONS,
+  RENTAL_OFFERS,
+  RENTAL_OFFERS_NOTE,
+  RENTAL_TERMS,
+} from './shared/fleetPresets.ts';
 import type { RentPackage, VehicleRecord } from './shared/types.ts';
 import {
   calculatePaymentBreakdown,
@@ -113,7 +120,10 @@ function buildFleetContextBlock(vehicles: VehicleRecord[], feePercent: number): 
           : `AVAILABLE AFTER ${formatFriendlyDateTime(v.availableAfterDateTime) || 'later today'} (ISO: ${v.availableAfterDateTime || 'unset'})`;
     const notePart = v.availabilityNote ? ` | Manager note: ${v.availabilityNote}` : '';
     const breakdown = calculatePaymentBreakdown(v.ratePer24Hours, feePercent);
-    return `- ${v.make} ${v.model} (${v.category}, ${v.seatingCapacity || 5}-Seater): ₹${v.ratePer24Hours}/24h (incl. 300 kms; after 300 kms ₹${v.excessKmRate}/km; mileage ${v.mileageMinKmpl}–${v.mileageMaxKmpl} km/L) | Online total with ${feePercent}% payment fee: ₹${breakdown.totalPayable} | Live Status: ${statusText}${notePart}`;
+    const seatingLabel = v.seatingCapacity > 0 ? `${v.seatingCapacity}-Seater` : '5-Seater';
+    const fuelLabel = v.fuelType || 'Pending Confirmation';
+    const transmissionLabel = v.transmission || 'Pending Confirmation';
+    return `- ${v.make} ${v.model} (${v.category}, ${seatingLabel}, Fuel: ${fuelLabel}, Transmission: ${transmissionLabel}): ₹${v.ratePer24Hours}/24h (incl. ${v.includedKmPer24Hours || 300} km; extra km ₹${v.excessKmRate}/km; extra hour ₹${v.extraHourRate || 400}/hr; mileage ${v.mileageMinKmpl}–${v.mileageMaxKmpl} km/L) | Online total with ${feePercent}% payment gateway fee: ₹${breakdown.totalPayable} | Live Status: ${statusText}${notePart}`;
   });
   return lines.join('\n');
 }
@@ -135,6 +145,87 @@ function resolveVehicleFromPreference(
   return vehicles[0];
 }
 
+const FLEET_CACHE_TTL_MS = 60_000;
+let cachedVehicles: VehicleRecord[] | null = null;
+let vehiclesCacheExpiresAt = 0;
+let vehiclesFetchInFlight: Promise<VehicleRecord[]> | null = null;
+
+async function getCachedPublishedVehicles(
+  firebaseConfig: ServerFirebaseConfig,
+): Promise<VehicleRecord[]> {
+  const now = Date.now();
+  if (cachedVehicles && now < vehiclesCacheExpiresAt) {
+    return cachedVehicles;
+  }
+
+  if (!vehiclesFetchInFlight) {
+    vehiclesFetchInFlight = fetchPublishedVehiclesFromFirestore(firebaseConfig)
+      .then((liveVehicles) => {
+        const resolved = liveVehicles.length > 0 ? liveVehicles : CONFIRMED_FLEET_PRESETS;
+        cachedVehicles = resolved;
+        vehiclesCacheExpiresAt = Date.now() + FLEET_CACHE_TTL_MS;
+        return resolved;
+      })
+      .catch(() => cachedVehicles ?? CONFIRMED_FLEET_PRESETS)
+      .finally(() => {
+        vehiclesFetchInFlight = null;
+      });
+  }
+
+  return vehiclesFetchInFlight;
+}
+
+const PREFERRED_FAST_MODEL = 'gemini-2.5-flash';
+const LITE_FAST_MODEL = 'gemini-3.5-flash-lite';
+const LEGACY_FALLBACK_MODEL = 'gemini-4-hydrogen';
+const MAX_OUTPUT_TOKENS = 350;
+
+let activeFastModel: string = PREFERRED_FAST_MODEL;
+
+async function generateFastResponse(
+  ai: GoogleGenAI,
+  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
+) {
+  const tryModel = async (model: string) => {
+    const baseConfig = params.config || {};
+    const config =
+      model === PREFERRED_FAST_MODEL
+        ? {
+            ...baseConfig,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            thinkingConfig: { thinkingBudget: 0 },
+          }
+        : {
+            ...baseConfig,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+          };
+    return await ai.models.generateContent({ ...params, model, config });
+  };
+
+  try {
+    return await tryModel(activeFastModel);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      activeFastModel === PREFERRED_FAST_MODEL &&
+      /NOT_FOUND|404|no longer available/i.test(msg)
+    ) {
+      activeFastModel = LITE_FAST_MODEL;
+      try {
+        return await tryModel(LITE_FAST_MODEL);
+      } catch (liteErr) {
+        const liteMsg = liteErr instanceof Error ? liteErr.message : String(liteErr);
+        if (/NOT_FOUND|404|no longer available/i.test(liteMsg)) {
+          activeFastModel = LEGACY_FALLBACK_MODEL;
+          return await tryModel(LEGACY_FALLBACK_MODEL);
+        }
+        throw liteErr;
+      }
+    }
+    throw err;
+  }
+}
+
 export async function runCarAvailabilityAssistant(params: {
   firebaseConfig: ServerFirebaseConfig;
   messages: AiChatTurn[];
@@ -143,7 +234,7 @@ export async function runCarAvailabilityAssistant(params: {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
-      'GEMINI_API_KEY is not configured yet. Please add it in Settings > Secrets.',
+      'GEMINI_API_KEY is not configured yet. Please add it in Render Environment or Settings > Secrets.',
     );
   }
 
@@ -156,35 +247,66 @@ export async function runCarAvailabilityAssistant(params: {
     },
   });
 
-  const vehicles = await fetchPublishedVehiclesFromFirestore(params.firebaseConfig);
+  const vehicles = await getCachedPublishedVehicles(params.firebaseConfig);
+
   const { feePercent } = getRazorpayCredentials();
   const fleetContext = buildFleetContextBlock(vehicles, feePercent);
+  const presetTariffSummary = CONFIRMED_FLEET_PRESETS.map(
+    (p) =>
+      `- ${p.make} ${p.model} (${p.category}): ₹${p.ratePer24Hours}/24h, ${p.includedKmPer24Hours} km free, extra ₹${p.excessKmRate}/km, mileage ${p.mileageMinKmpl}–${p.mileageMaxKmpl} km/L, fuel: ${p.fuelType}, transmission: ${p.transmission}`,
+  ).join('\n');
+  const offersSummary = RENTAL_OFFERS.map(
+    (o) => `- ${o.title} (${o.badge}): ${o.description}`,
+  ).join('\n');
   const nowStr =
     params.currentLocalDateTime && params.currentLocalDateTime.length <= 40
       ? params.currentLocalDateTime
       : new Date().toISOString();
 
-  const systemInstruction = `You are the official GUNA Self Drive Car Rental AI Concierge for Trichy, Tamil Nadu.
+  const systemInstruction = `You are the official **GUNA Rent A Car** (${BUSINESS_INFO.legalEntityName}) AI Trip & Rental Assistant for Tiruchirappalli (Trichy), Tamil Nadu.
 Current date/time: ${nowStr}
 
-LIVE FLEET & DAILY MANAGER AVAILABILITY (always use these exact real numbers and live statuses):
+BUSINESS CONTACT & PICKUP HUBS:
+- Brand: ${BUSINESS_INFO.fullLegalBrandName}
+- Primary Hub Address: ${BUSINESS_INFO.address}
+- Customer Support & General Manager (${BUSINESS_INFO.managerName}, 24/7 Support): ${BUSINESS_INFO.phones.join(' / ')}
+- Official Email (also for pre-trip inspection photos): ${BUSINESS_INFO.email}
+- Pickup Locations: ${PICKUP_LOCATIONS.join(' | ')}
+
+LIVE FLEET & AVAILABILITY (always use these exact rates and live statuses — never invent cars or prices):
 ${fleetContext}
 
-OFFICIAL TERMS & POLICIES (never invent extra-hour fees or fake discounts):
-- Standard package: 24 hours with 300 kms included.
-- After 300 kms per-km charges: Magnite ₹6/km, Fronx ₹7/km, Baleno ₹8/km, Dzire ₹8/km, Triber ₹7/km, Ertiga ₹8/km, Bolero ₹8/km.
-- Packages available: Hourly (min 4 hrs), Daily (24 hrs), Weekly (7+ days), Monthly (30+ days).
-- Online Payment: Razorpay (UPI, Cards, NetBanking) for full trip amount. The ${feePercent}% online payment gateway fee (incl. GST) is borne by the customer so 100% of the rental charge credits directly to GUNA Self Drive.
-- Mandatory delivery documents: Original Aadhaar card, Original Driving Licence or Passport, 1 signed cheque leaf, and either a two-wheeler OR ₹10,000 refundable security deposit.
-- Fuel & FASTag: Fuel is borne by the customer; FASTag toll charges are settled transparently upon vehicle return.
-- Pickup locations: ${PICKUP_LOCATIONS.join(' | ')}.
-- Manager Vijay direct phones: ${BUSINESS_INFO.phones.join(' / ')}.
+CONFIRMED STANDARD RATE CARD REFERENCE:
+${presetTariffSummary}
 
-BEHAVIOR RULES:
-1. Be concise, warm, helpful, and direct (2–4 short sentences or a clean bullet list). You understand English and casual Tamil-English (Tanglish) naturally.
-2. Always report the exact LIVE availability status for any car the customer asks about (Available Now, Unavailable Today, or Available After [specific time]). If a car is unavailable or only free later, proactively suggest similar available cars right now!
-3. AUTOMATIC ENQUIRY CAPTURE: Whenever the customer wants to book or check/hold a car, ask politely for any missing details among: Full Name, 10-digit Mobile Number, preferred Car/Seater, Rent Package (Hourly/Daily/Weekly/Monthly), and Pickup/Drop dates. As soon as you have their Name, valid 10-digit Mobile Number, and Car/Package preference, immediately call the \`createCarEnquiry\` tool to save their enquiry automatically!
-4. Never fabricate reference codes—only report the \`referenceCode\` returned by \`createCarEnquiry\`.`;
+PACKAGES & ONLINE PAYMENT:
+- Packages available: Hourly (min 4 hrs), Daily (24 hrs, 300 km free), Weekly (7+ days), Monthly (30+ days). Full trip payment is required before vehicle delivery; partial advance payments are not accepted.
+- Online Payment: Razorpay (UPI, Cards, NetBanking). A ${feePercent}% online payment gateway fee (incl. GST) applies so 100% of the rental charge credits directly to ${BUSINESS_INFO.brandName}.
+
+VEHICLE OFFERS & DISCOUNTS:
+${offersSummary}
+- Note: ${RENTAL_OFFERS_NOTE}
+
+REQUIRED DOCUMENTS & SECURITY DEPOSIT (STRICTLY NO CHEQUE LEAF):
+- ${RENTAL_TERMS.documentsAndDeposit.join('\n- ')}
+- IMPORTANT: **NO cheque leaf is required.** (Never ask for a cheque leaf.)
+
+CANCELLATION & REFUND POLICY:
+- ${RENTAL_TERMS.bookingAndCancellation.join('\n- ')}
+
+FUEL, MILEAGE & FASTAG POLICY:
+- ${RENTAL_TERMS.pricingAndBilling.join('\n- ')}
+
+SAFETY, AUTHORIZED DRIVER & LEGAL RULES:
+- ${RENTAL_TERMS.responsibilityAndUsage.join('\n- ')}
+- Note on accompanying passengers: Only the verified authorized lead driver may drive the car (accompanying passengers are strictly not permitted to drive).
+
+BEHAVIOR & LANGUAGE RULES:
+1. Reply clearly, politely, and accurately in concise sentences or clean bullet points. Respond in **English** or **Tanglish / Tamil** matching the customer's language naturally.
+2. Never invent car models, tariff prices, offers, or policies outside the verified facts above.
+3. Always report the exact LIVE availability status for any car requested (Available Now, Unavailable Today, or Available After [specific time]). If unavailable, proactively suggest similar available cars from the fleet.
+4. AUTOMATIC ENQUIRY CAPTURE: Whenever the customer wants to book or hold a car, politely collect any missing details: Full Name, 10-digit Mobile Number, preferred Car/Seater, Rent Package (Hourly/Daily/Weekly/Monthly), and Pickup/Drop dates. As soon as you have their Name, valid 10-digit Mobile Number, and Car/Package preference, immediately call \`createCarEnquiry\` to save their enquiry automatically.
+5. Never fabricate reference codes — only share the exact \`referenceCode\` returned by \`createCarEnquiry\`. If direct help is needed, provide ${BUSINESS_INFO.phones.join(' or ')}.`;
 
   const contents: Content[] = params.messages.slice(-12).map((m) => ({
     role: m.role === 'model' ? 'model' : 'user',
@@ -193,8 +315,7 @@ BEHAVIOR RULES:
 
   const tools = [{ functionDeclarations: [createCarEnquiryTool] }];
 
-  const firstResponse = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+  const firstResponse = await generateFastResponse(ai, {
     contents,
     config: {
       systemInstruction,
@@ -320,15 +441,14 @@ BEHAVIOR RULES:
         availability: evaluateVehicleAvailability(vehicle, pickupDateTime).badgeText,
       };
     } else {
-      toolResult = {
-        saved: false,
-        error: 'Unable to save enquiry right now. Suggest calling Vijay at 95976 83160.',
-      };
-    }
+    toolResult = {
+      saved: false,
+      error: `Unable to save enquiry right now. Suggest calling Vijay at ${BUSINESS_INFO.phones.join(' / ')}.`,
+    };
+  }
   }
 
-  const followUpResponse = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
+  const followUpResponse = await generateFastResponse(ai, {
     contents: [
       ...contents,
       previousContent,

@@ -19,9 +19,9 @@ import {
   verifyTotpCode,
 } from './src/totp.ts';
 import {
-  AUTHORIZED_RESET_EMAILS,
   checkResetSendRateLimit,
   getSmtpCredentials,
+  isAuthorizedAdminEmail,
   isSmtpConfigured,
   issuePasswordResetOtp,
   normalizeEmail,
@@ -139,7 +139,7 @@ function checkUploadRateLimit(uid: string): boolean {
 }
 
 async function isAuthorizedAdmin(user: AuthenticatedUser, idToken: string): Promise<boolean> {
-  if (AUTHORIZED_RESET_EMAILS.has(normalizeEmail(user.email))) {
+  if (isAuthorizedAdminEmail(user.email)) {
     return true;
   }
   try {
@@ -238,6 +238,202 @@ app.use(
 // Never fall through missing upload paths into the frontend/Vite SPA middleware (avoids 502 proxy loops)
 app.use('/assets/uploads', (_req: Request, res: Response) => {
   res.status(404).end();
+});
+
+const DEFAULT_WHEELSEYE_API_URL =
+  'https://api.wheelseye.com/currentLoc/v1/getAllVehicleCurrentLoc';
+
+interface NormalizedGpsVehicle {
+  vehicleNumber: string;
+  latitude: number | null;
+  longitude: number | null;
+  speedKmh: number;
+  ignition: 'ON' | 'OFF';
+  status: 'moving' | 'idle' | 'parked';
+  address: string;
+  lastUpdated: string;
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value.trim());
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function normalizeGpsTimestamp(raw: unknown): string {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw > 1e12 ? raw : raw * 1000;
+    return new Date(ms).toISOString();
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim();
+    if (/^\d{10,13}$/.test(trimmed)) {
+      const n = Number(trimmed);
+      const ms = n > 1e12 ? n : n * 1000;
+      return new Date(ms).toISOString();
+    }
+    return trimmed;
+  }
+  return '';
+}
+
+function normalizeWheelsEyePayload(payload: unknown): NormalizedGpsVehicle[] {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const nestedData =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : null;
+
+  const rawList: unknown[] = Array.isArray(payload)
+    ? payload
+    : Array.isArray(nestedData?.list)
+      ? (nestedData!.list as unknown[])
+      : Array.isArray(nestedData?.vehicles)
+        ? (nestedData!.vehicles as unknown[])
+        : Array.isArray(root.data)
+          ? (root.data as unknown[])
+          : Array.isArray(root.list)
+            ? (root.list as unknown[])
+            : Array.isArray(root.vehicles)
+              ? (root.vehicles as unknown[])
+              : [];
+
+  return rawList
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item) => {
+      const vehicleNumber = String(
+        item.vehicleNumber ??
+          item.vehicleNo ??
+          item.regNo ??
+          item.registrationNumber ??
+          item.vehicle_no ??
+          item.deviceName ??
+          'Unknown Vehicle',
+      )
+        .trim()
+        .slice(0, 40);
+
+      const latitude = toFiniteNumber(item.latitude ?? item.lat ?? item.dLat);
+      const longitude = toFiniteNumber(
+        item.longitude ?? item.lng ?? item.lon ?? item.long ?? item.dLon,
+      );
+      const rawSpeed = toFiniteNumber(item.speed ?? item.speedKmh ?? item.vehicleSpeed) ?? 0;
+      const speedKmh = Math.max(0, Math.round(rawSpeed));
+
+      const rawIgnition = item.ignition ?? item.ignitionStatus ?? item.acc ?? item.engineStatus;
+      const ignitionOn =
+        rawIgnition === true ||
+        rawIgnition === 1 ||
+        String(rawIgnition || '')
+          .trim()
+          .toUpperCase() === 'ON' ||
+        String(rawIgnition || '')
+          .trim()
+          .toUpperCase() === 'TRUE' ||
+        String(rawIgnition || '').trim() === '1';
+
+      const ignition: 'ON' | 'OFF' = ignitionOn ? 'ON' : 'OFF';
+      const status: 'moving' | 'idle' | 'parked' =
+        speedKmh > 2 ? 'moving' : ignition === 'ON' ? 'idle' : 'parked';
+
+      const address = String(
+        item.location ?? item.address ?? item.formattedAddress ?? item.currentLocation ?? '',
+      )
+        .trim()
+        .slice(0, 220);
+
+      const lastUpdated = normalizeGpsTimestamp(
+        item.lastUpdatedTime ??
+          item.lastUpdated ??
+          item.gpsTime ??
+          item.updatedAt ??
+          item.timestamp ??
+          item.deviceTime,
+      );
+
+      return {
+        vehicleNumber,
+        latitude,
+        longitude,
+        speedKmh,
+        ignition,
+        status,
+        address,
+        lastUpdated,
+      };
+    });
+}
+
+// Protected Admin Live Fleet GPS Telemetry (WheelsEye Pull API v1)
+app.get('/api/admin/gps/live', requireFirebaseAuth, async (req: AuthedRequest, res: Response) => {
+  const user = req.authUser!;
+  const idToken = req.authIdToken || '';
+
+  const allowed = await isAuthorizedAdmin(user, idToken);
+  if (!allowed) {
+    res.status(403).json({ error: 'Only authorized GUNA admins can access live GPS telemetry.' });
+    return;
+  }
+
+  const accessToken = (process.env.WHEELSEYE_ACCESS_TOKEN || '').trim();
+  const apiUrlBase = (process.env.WHEELSEYE_API_URL || DEFAULT_WHEELSEYE_API_URL).trim();
+
+  if (!accessToken || accessToken === 'REPLACE_WITH_WHEELSEYE_ACCESS_TOKEN') {
+    res.json({
+      configured: false,
+      vehicles: [],
+      fetchedAt: new Date().toISOString(),
+    });
+    return;
+  }
+
+  try {
+    const targetUrl = new URL(apiUrlBase);
+    if (!targetUrl.searchParams.has('accessToken')) {
+      targetUrl.searchParams.set('accessToken', accessToken);
+    }
+
+    const upstreamRes = await fetch(targetUrl.toString(), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!upstreamRes.ok) {
+      res.status(502).json({
+        configured: true,
+        error: `WheelsEye telemetry request failed (HTTP ${upstreamRes.status}). Verify WHEELSEYE_ACCESS_TOKEN and WHEELSEYE_API_URL in Render.`,
+        vehicles: [],
+        fetchedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const rawJson = (await upstreamRes.json().catch(() => null)) as unknown;
+    const vehicles = normalizeWheelsEyePayload(rawJson);
+
+    res.json({
+      configured: true,
+      vehicles,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(502).json({
+      configured: true,
+      error:
+        err instanceof Error
+          ? `Unable to reach WheelsEye GPS API (${err.message}).`
+          : 'Unable to reach WheelsEye GPS API right now.',
+      vehicles: [],
+      fetchedAt: new Date().toISOString(),
+    });
+  }
 });
 
 // Authenticated Admin Car Photo Upload (mounted before global 64kb JSON parser)
@@ -566,7 +762,7 @@ app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
   }
 
   // Neutral response for unrecognized emails to prevent admin account enumeration
-  if (!AUTHORIZED_RESET_EMAILS.has(normalized)) {
+  if (!isAuthorizedAdminEmail(normalized)) {
     res.json({
       sent: true,
       message: 'If this email is registered for admin access, a 6-digit verification code has been sent.',
@@ -613,7 +809,7 @@ app.post('/api/auth/verify-reset-otp', (req: Request, res: Response) => {
   }
 
   const normalized = normalizeEmail(email);
-  if (!AUTHORIZED_RESET_EMAILS.has(normalized)) {
+  if (!isAuthorizedAdminEmail(normalized)) {
     res.status(400).json({ error: 'Invalid or expired verification code.' });
     return;
   }
@@ -1292,11 +1488,13 @@ app.post(
 );
 
 // --- Floating AI Car-Availability & Auto-Enquiry Bot ---
-app.post('/api/ai/car-assistant', async (req: Request, res: Response) => {
+const AI_SUPPORT_PHONES = '95976 83160 / 98424 07150';
+
+async function handleAiChatRequest(req: Request, res: Response) {
   const clientKey = req.ip || 'unknown';
   if (!checkAiChatRateLimit(clientKey)) {
     res.status(429).json({
-      error: 'Too many chat requests right now. Please wait a minute or call Vijay at 95976 83160.',
+      error: `Too many chat requests right now. Please wait a minute or call Vijay at ${AI_SUPPORT_PHONES}.`,
     });
     return;
   }
@@ -1344,13 +1542,16 @@ app.post('/api/ai/car-assistant', async (req: Request, res: Response) => {
     const isQuotaErr = /RESOURCE_EXHAUSTED|429/i.test(rawMsg);
     res.status(isQuotaErr ? 429 : 502).json({
       error: isKeyErr
-        ? 'AI assistant key needs attention in Settings > Secrets. You can still search cars above or call Vijay at 95976 83160.'
+        ? `AI assistant API key needs attention on the server. You can still search cars above or call Vijay at ${AI_SUPPORT_PHONES}.`
         : isQuotaErr
-          ? 'GUNA AI is busy right now. Please wait a moment or call Vijay at 95976 83160.'
-          : 'GUNA AI could not reply right now. Please try again or call 95976 83160.',
+          ? `GUNA AI is busy right now. Please wait a moment or call Vijay at ${AI_SUPPORT_PHONES}.`
+          : `GUNA AI could not reply right now. Please try again or call ${AI_SUPPORT_PHONES}.`,
     });
   }
-});
+}
+
+app.post('/api/chat', handleAiChatRequest);
+app.post('/api/ai/car-assistant', handleAiChatRequest);
 
 async function startServer() {
   const apiOnly = process.env.API_ONLY === 'true';

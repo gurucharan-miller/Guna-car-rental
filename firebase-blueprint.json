@@ -93,6 +93,10 @@
           "type": "string",
           "maxLength": 400
         },
+        "liveTrackingUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

@@ -40,6 +40,7 @@ export interface VehicleRecord {
   availableAfterDateTime?: string;
   availabilityNote?: string;
   availabilityUpdatedAt?: string;
+  liveTrackingUrl?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

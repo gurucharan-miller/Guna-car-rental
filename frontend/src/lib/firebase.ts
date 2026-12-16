@@ -57,11 +57,20 @@ export const confirmFirebasePasswordReset = (oobCode: string, newPassword: strin
 export const logOut = () => signOut(auth);
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'charanmguru504@gmail.com';
-export const BOOTSTRAPPED_ADMIN_EMAILS = [
+const DEFAULT_ADMIN_EMAILS = [
   'charanmguru504@gmail.com',
   'surulivijayakumar@gmail.com',
   'gunaselfdrive@gmail.com',
 ];
+
+const ENV_ADMIN_EMAILS = String(import.meta.env.VITE_ADMIN_EMAILS || '')
+  .split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+
+export const BOOTSTRAPPED_ADMIN_EMAILS = Array.from(
+  new Set([...DEFAULT_ADMIN_EMAILS, ...ENV_ADMIN_EMAILS]),
+);
 
 export enum OperationType {
   CREATE = 'create',
