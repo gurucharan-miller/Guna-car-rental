@@ -47,7 +47,10 @@ const STUDIO_CAR_SRC = FLEET_IMAGE_PRESETS[0]?.url || '';
  * - Desktop-gated 60fps scroll-driven parallax via motion/react useScroll + useTransform
  * - Minimal glassmorphic bottom Trust & Quick-Stats strip with tabular-nums counters
  */
-export function HeroShowcase({ onScrollToSearch, onNavigateToRates }: HeroShowcaseProps) {
+export function HeroShowcase({
+  onScrollToSearch,
+  onNavigateToRates,
+}: HeroShowcaseProps) {
   const heroRef = useRef<HTMLElement | null>(null);
   const [studioImgFailed, setStudioImgFailed] = useState(false);
   const prefersReducedMotion = useReducedMotion();
@@ -273,8 +276,8 @@ export function HeroShowcase({ onScrollToSearch, onNavigateToRates }: HeroShowca
                 />
               </svg>
 
-              {/* Feathered Dark-Studio Car Visual (4-sided radial mask — zero box borders or cutoffs) */}
-              {!studioImgFailed && STUDIO_CAR_SRC ? (
+              {/* Feathered Dark-Studio Car Visual */}
+              {!studioImgFailed && STUDIO_CAR_SRC && (
                 <div className="relative z-10 w-full h-full hero-studio-car-mask overflow-hidden">
                   <img
                     src={STUDIO_CAR_SRC}
@@ -294,13 +297,6 @@ export function HeroShowcase({ onScrollToSearch, onNavigateToRates }: HeroShowca
                         'radial-gradient(ellipse 68% 64% at 54% 52%, transparent 38%, rgba(5,4,3,0.68) 76%, #050403 100%)',
                     }}
                   />
-                </div>
-              ) : (
-                <div
-                  aria-hidden="true"
-                  className="relative z-10 w-full h-full flex items-center justify-center"
-                >
-                  <div className="w-4/5 h-32 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(242,116,31,0.34)_0%,transparent_72%)] blur-2xl" />
                 </div>
               )}
 

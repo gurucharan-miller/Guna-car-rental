@@ -197,6 +197,7 @@ interface FleetSectionProps {
   currentUser: FirebaseUser | null;
   onOpenAuthModal: (reason?: string) => void;
   onSignOut: () => Promise<void>;
+  autoSearchSignal?: number;
   isStandalonePage?: boolean;
 }
 
@@ -382,6 +383,7 @@ export function FleetSection({
   currentUser,
   onOpenAuthModal,
   onSignOut,
+  autoSearchSignal = 0,
   isStandalonePage = false,
 }: FleetSectionProps) {
   const [hasSearched, setHasSearched] = useState(false);
@@ -428,8 +430,11 @@ export function FleetSection({
   const [checkingDateAvailability, setCheckingDateAvailability] = useState(false);
 
   const hasManualSelectionRef = useRef(false);
+  const pendingSearchAfterAuthRef = useRef(false);
+  const lastAutoSearchSignalRef = useRef(0);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
   const confirmBarRef = useRef<HTMLDivElement | null>(null);
 
@@ -544,6 +549,69 @@ export function FleetSection({
     setBookingError(null);
   }
 
+  function commitSearchResults(criteria: CarSearchCriteria) {
+    const probeVehicle = vehicles[0] ?? {
+      ratePer24Hours: 2000,
+      includedKmPer24Hours: 300,
+      excessKmRate: 6,
+      extraHourRate: 400,
+    };
+    const validation = calculateRentalEstimate(
+      criteria.pickupDateTime,
+      criteria.dropoffDateTime,
+      probeVehicle,
+      criteria.rentPackage,
+    );
+
+    if (!validation.valid) {
+      setSearchError(validation.errorMessage || 'Please check your pickup and drop-off dates.');
+      return;
+    }
+
+    const nextCommitted = { ...criteria };
+    setDateAvailabilityMap({});
+    setCommittedCriteria(nextCommitted);
+    setHasSearched(true);
+    setBookingStep(1);
+    setTermsAccepted(false);
+
+    const matching = vehicles.filter((v) => matchesSeaterFilter(v, nextCommitted.seater));
+    if (matching.length > 0 && !matching.some((v) => v.id === selectedVehicleId)) {
+      const firstAvailable = matching.find(
+        (v) => evaluateVehicleAvailability(v, nextCommitted.pickupDateTime).canPayOnlineNow,
+      );
+      onVehicleChange((firstAvailable ?? matching[0]).id);
+    }
+
+    requestAnimationFrame(() => {
+      resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  useEffect(() => {
+    if (!currentUser) {
+      if (hasSearched) {
+        setHasSearched(false);
+        setCommittedCriteria(null);
+        setBookingStep(1);
+        setTermsAccepted(false);
+      }
+      return;
+    }
+
+    const shouldRunPending = pendingSearchAfterAuthRef.current;
+    const shouldRunSignal = autoSearchSignal > lastAutoSearchSignalRef.current;
+    if (!shouldRunPending && !shouldRunSignal) return;
+
+    pendingSearchAfterAuthRef.current = false;
+    lastAutoSearchSignalRef.current = autoSearchSignal;
+    hasManualSelectionRef.current = false;
+    setSearchError(null);
+    setBookingError(null);
+    setSubmittedRef(null);
+    commitSearchResults(searchCriteria);
+  });
+
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSearchError(null);
@@ -569,28 +637,18 @@ export function FleetSection({
       return;
     }
 
-    const nextCommitted = { ...searchCriteria };
-    setDateAvailabilityMap({});
-    setCommittedCriteria(nextCommitted);
-    setHasSearched(true);
-    setBookingStep(1);
-    setTermsAccepted(false);
-
-    const matching = vehicles.filter((v) => matchesSeaterFilter(v, nextCommitted.seater));
-    if (matching.length > 0 && !matching.some((v) => v.id === selectedVehicleId)) {
-      const firstAvailable = matching.find(
-        (v) => evaluateVehicleAvailability(v, nextCommitted.pickupDateTime).canPayOnlineNow,
-      );
-      onVehicleChange((firstAvailable ?? matching[0]).id);
+    if (!currentUser) {
+      pendingSearchAfterAuthRef.current = true;
+      onOpenAuthModal('Sign in to search and view available cars.');
+      return;
     }
 
-    requestAnimationFrame(() => {
-      resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    commitSearchResults(searchCriteria);
   }
 
   function handleResetSearch() {
     hasManualSelectionRef.current = false;
+    pendingSearchAfterAuthRef.current = false;
     setDateAvailabilityMap({});
     setHasSearched(false);
     setCommittedCriteria(null);
@@ -602,7 +660,7 @@ export function FleetSection({
   }
 
   const matchedResults = useMemo(() => {
-    if (!hasSearched || !committedCriteria) return [];
+    if (!currentUser || !hasSearched || !committedCriteria) return [];
     return vehicles
       .filter((v) => matchesSeaterFilter(v, committedCriteria.seater))
       .map((vehicle) => {
@@ -745,8 +803,12 @@ export function FleetSection({
       return { valid: false, cleanName, cleanPhone, cleanEmail };
     }
 
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setBookingError('Please enter a valid email address or leave the email field blank.');
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setBookingError(
+        'Please enter a valid Email address in the form above for booking confirmation.',
+      );
+      emailInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      emailInputRef.current?.focus();
       return { valid: false, cleanName, cleanPhone, cleanEmail };
     }
 
@@ -1348,20 +1410,25 @@ export function FleetSection({
               />
             </div>
 
-            {/* 8. Email (Optional) */}
+            {/* 8. Email (Mandatory) */}
             <div>
               <label
                 htmlFor="customer-email"
                 className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] mb-2"
               >
                 <Mail className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
-                <span>8. Email (Optional)</span>
+                <span>8. Email *</span>
               </label>
               <input
+                ref={emailInputRef}
                 id="customer-email"
                 type="email"
+                required
                 value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
+                onChange={(e) => {
+                  setCustomerEmail(e.target.value);
+                  setBookingError(null);
+                }}
                 placeholder="you@example.com"
                 maxLength={120}
                 className="light-input w-full h-12 px-4 text-sm rounded-xl placeholder:text-[#948B84]"
@@ -1413,10 +1480,10 @@ export function FleetSection({
           </div>
         </motion.form>
 
-        {/* Results Gate: NO car photos shown until the customer submits their search */}
+        {/* Results Gate: NO car photos shown until customer signs in and submits search */}
         <div ref={resultsSectionRef} className="mt-12 scroll-mt-24">
           {/* Clean 3-Step Booking Progress Bar */}
-          {(hasSearched || submittedRef) && (
+          {((Boolean(currentUser) && hasSearched) || submittedRef) && (
             <nav
               aria-label="Booking progress"
               className="max-w-3xl mx-auto mb-8 light-bento rounded-2xl px-4 py-3.5 sm:px-6"
@@ -1975,7 +2042,7 @@ export function FleetSection({
                               isSelected ? 'light-bento-featured' : 'light-bento'
                             } ${dateStatus.isDateBookedOut ? 'opacity-90' : ''}`}
                           >
-                            {/* Car Photo — revealed strictly after customer search */}
+                            {/* Multi-Image Car Photo Gallery */}
                             <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120E0B] border-b border-black/[0.06]">
                               <FleetCardImage vehicle={vehicle} />
                               <div

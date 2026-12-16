@@ -1245,8 +1245,8 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
     return;
   }
-  if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-    res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
+  if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+    res.status(400).json({ error: 'Please enter a valid email address for booking confirmation.' });
     return;
   }
   if (pickupLocation.length < 2) {
@@ -1388,8 +1388,8 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
     res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
     return;
   }
-  if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-    res.status(400).json({ error: 'Please enter a valid email address or leave it blank.' });
+  if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+    res.status(400).json({ error: 'Please enter a valid email address for booking confirmation.' });
     return;
   }
   if (pickupLocation.length < 2) {

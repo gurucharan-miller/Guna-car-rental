@@ -231,10 +231,14 @@ export default function App() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activePolicy, setActivePolicy] = useState<PolicyDocumentType | null>(null);
   const [customerUser, setCustomerUser] = useState<FirebaseUser | null>(null);
+  const [authInitialized, setAuthInitialized] = useState(false);
   const [authProfileTick, setAuthProfileTick] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalReason, setAuthModalReason] = useState<string | null>(null);
+  const [autoSearchSignal, setAutoSearchSignal] = useState(0);
   const pendingSectionRef = useRef<string | null>(null);
+  const pendingPostAuthActionRef = useRef<(() => void) | null>(null);
+  const autoPromptedCarsRef = useRef(false);
 
   const storefrontPage = getStorefrontPageFromPath(routePath);
   const customerDisplayName = authProfileTick >= 0 ? customerUser?.displayName || '' : '';
@@ -242,7 +246,13 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setCustomerUser(nextUser);
+      setAuthInitialized(true);
       setAuthProfileTick((t) => t + 1);
+      if (nextUser && pendingPostAuthActionRef.current) {
+        const pending = pendingPostAuthActionRef.current;
+        pendingPostAuthActionRef.current = null;
+        pending();
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -432,21 +442,68 @@ export default function App() {
     void loadPublishedFleet();
   }, [loadPublishedFleet]);
 
+  const requireAuthForCars = useCallback(
+    (options?: { beforeNavigate?: () => void; autoSearchAfterAuth?: boolean }) => {
+      const goToCars = () => {
+        options?.beforeNavigate?.();
+        navigate('/cars');
+        if (options?.autoSearchAfterAuth) {
+          setAutoSearchSignal((s) => s + 1);
+        }
+      };
+
+      if (customerUser) {
+        goToCars();
+        return;
+      }
+
+      pendingPostAuthActionRef.current = () => {
+        options?.beforeNavigate?.();
+        navigate('/cars');
+        setAutoSearchSignal((s) => s + 1);
+      };
+      openAuthModal('Sign in to search and view available cars.');
+    },
+    [customerUser, navigate, openAuthModal],
+  );
+
+  useEffect(() => {
+    if (!authInitialized || storefrontPage !== 'cars') {
+      autoPromptedCarsRef.current = false;
+      return;
+    }
+    if (!customerUser && !authModalOpen && !autoPromptedCarsRef.current) {
+      autoPromptedCarsRef.current = true;
+      pendingPostAuthActionRef.current = () => {
+        setAutoSearchSignal((s) => s + 1);
+      };
+      openAuthModal('Sign in to search and view available cars.');
+    }
+  }, [authInitialized, storefrontPage, customerUser, authModalOpen, openAuthModal]);
+
   function scrollToBooking(vehicleId?: string, note?: string) {
-    if (vehicleId) setSelectedVehicleId(vehicleId);
-    if (note !== undefined) setPrefilledNote(note);
-    navigate('/cars');
+    requireAuthForCars({
+      beforeNavigate: () => {
+        if (vehicleId) setSelectedVehicleId(vehicleId);
+        if (note !== undefined) setPrefilledNote(note);
+      },
+      autoSearchAfterAuth: Boolean(vehicleId || note),
+    });
   }
 
   function handleCheckAvailabilityFromTariff(vehicle: VehicleRecord) {
     const isSevenSeater =
       vehicle.seatingCapacity >= 7 || vehicle.category.includes('7-Seater');
-    setSearchCriteria((prev) => ({
-      ...prev,
-      seater: isSevenSeater ? '7' : '5',
-    }));
-    setSelectedVehicleId(vehicle.id);
-    navigate('/cars');
+    requireAuthForCars({
+      beforeNavigate: () => {
+        setSearchCriteria((prev) => ({
+          ...prev,
+          seater: isSevenSeater ? '7' : '5',
+        }));
+        setSelectedVehicleId(vehicle.id);
+      },
+      autoSearchAfterAuth: true,
+    });
   }
 
   if (isAdminRoute(routePath, routeHash)) {
@@ -475,6 +532,10 @@ export default function App() {
   function handleInternalLinkClick(e: React.MouseEvent<HTMLAnchorElement>, path: string) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    if (path === '/cars' || path === '/fleet') {
+      requireAuthForCars();
+      return;
+    }
     navigate(path);
   }
 
@@ -661,7 +722,7 @@ export default function App() {
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               type="button"
-              onClick={() => navigate('/cars')}
+              onClick={() => requireAuthForCars()}
               className="btn-amber-pill hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Now
@@ -794,7 +855,7 @@ export default function App() {
                 )}
                 <button
                   type="button"
-                  onClick={() => navigate('/cars')}
+                  onClick={() => requireAuthForCars()}
                   className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
                 >
                   Book Now
@@ -817,20 +878,21 @@ export default function App() {
             currentUser={customerUser}
             onOpenAuthModal={openAuthModal}
             onSignOut={handleCustomerSignOut}
+            autoSearchSignal={autoSearchSignal}
             isStandalonePage
           />
         ) : storefrontPage === 'rates' ? (
           <RatesTermsSection
             vehicles={vehicles}
             onCheckAvailability={handleCheckAvailabilityFromTariff}
-            onBookNow={() => navigate('/cars')}
+            onBookNow={() => requireAuthForCars()}
             isStandalonePage
           />
         ) : (
           <>
             {/* Cinematic Moving Night-Drive Hero Stage */}
             <HeroShowcase
-              onScrollToSearch={() => navigate('/cars')}
+              onScrollToSearch={() => requireAuthForCars()}
               onNavigateToRates={() => navigate('/rates')}
             />
 
@@ -1204,7 +1266,7 @@ export default function App() {
               <div className="mt-5">
                 <button
                   type="button"
-                  onClick={() => navigate('/cars')}
+                  onClick={() => requireAuthForCars()}
                   className="btn-amber-pill inline-flex items-center justify-center px-5 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Book Now
@@ -1356,7 +1418,7 @@ export default function App() {
         </motion.div>
       </footer>
 
-      <FloatingAiAssistant onGoToBooking={() => navigate('/cars')} />
+      <FloatingAiAssistant onGoToBooking={() => requireAuthForCars()} />
       <PolicyModal
         activePolicy={activePolicy}
         onClose={() => setActivePolicy(null)}
@@ -1368,10 +1430,16 @@ export default function App() {
         onSuccess={(signedInUser) => {
           setCustomerUser(signedInUser);
           setAuthProfileTick((t) => t + 1);
+          if (pendingPostAuthActionRef.current) {
+            const pending = pendingPostAuthActionRef.current;
+            pendingPostAuthActionRef.current = null;
+            pending();
+          }
         }}
         onClose={() => {
           setAuthModalOpen(false);
           setAuthModalReason(null);
+          pendingPostAuthActionRef.current = null;
         }}
       />
       </div>
