@@ -202,6 +202,25 @@ interface GpsLiveApiResponse {
   error?: string;
 }
 
+function formatWhatsAppReceiptDateTime(dateTimeStr: string): string {
+  const parsed = Date.parse(dateTimeStr);
+  if (Number.isNaN(parsed)) {
+    return dateTimeStr.replace('T', ' at ');
+  }
+  const d = new Date(parsed);
+  const datePart = d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart} at ${timePart}`;
+}
+
 function buildAdminWhatsAppCustomerUrl(item: CustomerEnquiryRecord): string | null {
   const digits = item.customerPhone.replace(/\D/g, '');
   if (digits.length < 10) return null;
@@ -213,30 +232,40 @@ function buildAdminWhatsAppCustomerUrl(item: CustomerEnquiryRecord): string | nu
         : digits;
 
   const isPaid = item.paymentStatus === 'paid';
-  const rentLine = isPaid
-    ? `Payment Status: PAID (${formatINR(item.totalPaidAmount ?? item.estimatedTotal)}${item.razorpayPaymentId ? ` · Razorpay ID: ${item.razorpayPaymentId}` : ''})`
-    : `Estimated Rental Fare: ${formatINR(item.rentAmount ?? item.estimatedTotal)} (Payment Status: PENDING)`;
+  const paymentSummary = isPaid
+    ? `${formatINR(item.totalPaidAmount ?? item.estimatedTotal)} · PAID${
+        item.razorpayPaymentId ? ` (Razorpay ID: ${item.razorpayPaymentId})` : ''
+      }`
+    : `${formatINR(item.rentAmount ?? item.estimatedTotal)} · PENDING`;
 
-  const message = [
-    `Hello ${item.customerName}, thank you for booking with *GUNA Rent A Car (Tiruchirappalli)*!`,
+  const lines = [
+    '*GUNA RENT A CAR — BOOKING RECEIPT*',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '',
+    `Hello *${item.customerName || 'Customer'}*, thank you for booking with us!`,
     '',
     `*Booking Ref:* ${item.referenceCode}`,
     `*Vehicle:* ${item.vehiclePreference}`,
-    `*Pickup:* ${item.pickupDateTime.replace('T', ' ')}`,
-    `*Return:* ${item.dropoffDateTime.replace('T', ' ')}`,
-    `*Hub Location:* ${item.pickupLocation}`,
-    `*${rentLine}*`,
-    '*Refundable Security Deposit:* ₹10,000 OR Two-Wheeler with Original RC (offline at pickup)',
+    `*Pickup:* ${formatWhatsAppReceiptDateTime(item.pickupDateTime)}`,
+    `*Return:* ${formatWhatsAppReceiptDateTime(item.dropoffDateTime)}`,
+    `*Hub:* ${item.pickupLocation}`,
     '',
-    '*Mandatory Original Documents (No Cheque Leaf Required):*',
+    '*PAYMENT & DEPOSIT*',
+    `• *Rental Fare / Paid:* ${paymentSummary}`,
+    '• *Security Deposit:* ₹10,000 Refundable OR Two-Wheeler with Original RC (offline at pickup)',
+    '',
+    '*MANDATORY DOCUMENTS (NO CHEQUE LEAF)*',
     '• Original Driving Licence + Original Aadhaar Card',
     '• Original Ration Card OR Original Passport',
-    '• Full-to-Full Fuel Policy',
     '',
-    '24/7 Support: 95976 83160 / 98424 07150',
-  ].join('\n');
+    '*FUEL POLICY*',
+    '• Full-to-Full (Provided full tank, return full tank)',
+    '',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '*24/7 Support:* 95976 83160 / 98424 07150',
+  ];
 
-  return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${waNumber}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function AdminDashboard({

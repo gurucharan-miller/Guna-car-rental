@@ -120,6 +120,73 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
   });
 }
 
+function formatWhatsAppReceiptDateTime(dateTimeStr: string): string {
+  const parsed = Date.parse(dateTimeStr);
+  if (Number.isNaN(parsed)) {
+    return dateTimeStr.replace('T', ' at ');
+  }
+  const d = new Date(parsed);
+  const datePart = d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart} at ${timePart}`;
+}
+
+function buildCustomerWhatsAppReceiptUrl(receipt: {
+  referenceCode: string;
+  customerName: string;
+  vehicleLabel: string;
+  rentAmount: number;
+  totalPaidAmount?: number;
+  razorpayPaymentId?: string;
+  paidOnline: boolean;
+  pickupLocation: string;
+  pickupDateTime: string;
+  dropoffDateTime: string;
+}): string {
+  const paymentSummary = receipt.paidOnline
+    ? `${formatINR(receipt.totalPaidAmount ?? receipt.rentAmount)} · PAID${
+        receipt.razorpayPaymentId ? ` (Razorpay ID: ${receipt.razorpayPaymentId})` : ''
+      }`
+    : `${formatINR(receipt.rentAmount)} · PENDING`;
+
+  const lines = [
+    '*GUNA RENT A CAR — BOOKING RECEIPT*',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '',
+    `Hello *${receipt.customerName || 'Customer'}*, thank you for booking with us!`,
+    '',
+    `*Booking Ref:* ${receipt.referenceCode}`,
+    `*Vehicle:* ${receipt.vehicleLabel}`,
+    `*Pickup:* ${formatWhatsAppReceiptDateTime(receipt.pickupDateTime)}`,
+    `*Return:* ${formatWhatsAppReceiptDateTime(receipt.dropoffDateTime)}`,
+    `*Hub:* ${receipt.pickupLocation}`,
+    '',
+    '*PAYMENT & DEPOSIT*',
+    `• *Rental Fare / Paid:* ${paymentSummary}`,
+    '• *Security Deposit:* ₹10,000 Refundable OR Two-Wheeler with Original RC (offline at pickup)',
+    '',
+    '*MANDATORY DOCUMENTS (NO CHEQUE LEAF)*',
+    '• Original Driving Licence + Original Aadhaar Card',
+    '• Original Ration Card OR Original Passport',
+    '',
+    '*FUEL POLICY*',
+    '• Full-to-Full (Provided full tank, return full tank)',
+    '',
+    '━━━━━━━━━━━━━━━━━━━━',
+    '*24/7 Support:* 95976 83160 / 98424 07150',
+  ];
+
+  return `https://wa.me/919597683160?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 interface FleetSectionProps {
   vehicles: VehicleRecord[];
   selectedVehicleId: string;
@@ -341,6 +408,7 @@ export function FleetSection({
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<{
     referenceCode: string;
+    customerName: string;
     vehicleLabel: string;
     packageSummary: string;
     rentAmount: number;
@@ -832,6 +900,7 @@ export function FleetSection({
 
               setSubmittedRef({
                 referenceCode: verifyData.referenceCode || orderData.referenceCode || '',
+                customerName: check.cleanName,
                 vehicleLabel: verifyData.vehicleLabel || orderData.vehicleLabel || '',
                 packageSummary: verifyData.packageSummary || orderData.packageSummary || '',
                 rentAmount: verifyData.rentAmount ?? orderData.breakdown?.rentAmount ?? 0,
@@ -962,6 +1031,7 @@ export function FleetSection({
 
       setSubmittedRef({
         referenceCode: data.referenceCode,
+        customerName: check.cleanName,
         vehicleLabel: data.vehicleLabel || `${chosenVehicle.make} ${chosenVehicle.model}`,
         packageSummary: data.packageSummary || estimate.packageSummary,
         rentAmount: data.rentAmount ?? estimate.estimatedTotal,
@@ -1461,21 +1531,7 @@ export function FleetSection({
                   </div>
                   <div className="flex flex-wrap sm:flex-col gap-3 shrink-0">
                     <a
-                      href={`https://wa.me/919597683160?text=${encodeURIComponent(
-                        [
-                          'Hello GUNA Rent A Car! Here is my booking confirmation:',
-                          `Booking ID: ${submittedRef.referenceCode}`,
-                          `Vehicle: ${submittedRef.vehicleLabel} (${submittedRef.packageSummary})`,
-                          `Pickup: ${submittedRef.pickupDateTime.replace('T', ' ')}`,
-                          `Return: ${submittedRef.dropoffDateTime.replace('T', ' ')}`,
-                          `Location: ${submittedRef.pickupLocation}`,
-                          `Payment Status: ${
-                            submittedRef.paidOnline
-                              ? `PAID (${formatINR(submittedRef.totalPaidAmount ?? submittedRef.rentAmount)}${submittedRef.razorpayPaymentId ? ` · ID: ${submittedRef.razorpayPaymentId}` : ''})`
-                              : `PENDING (${formatINR(submittedRef.rentAmount)} estimated rent)`
-                          }`,
-                        ].join('\n'),
-                      )}`}
+                      href={buildCustomerWhatsAppReceiptUrl(submittedRef)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
