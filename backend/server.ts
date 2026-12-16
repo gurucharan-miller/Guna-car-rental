@@ -25,11 +25,13 @@ import {
   isSmtpConfigured,
   issuePasswordResetOtp,
   normalizeEmail,
+  sendBookingConfirmationEmail,
   sendPasswordResetOtpEmail,
   verifyPasswordResetOtp,
 } from './src/smtp.ts';
 import {
   createEnquiryInFirestore,
+  fetchActiveBookingSlotsFromFirestore,
   fetchPublishedVehiclesFromFirestore,
 } from './src/firestoreRest.ts';
 import {
@@ -58,6 +60,7 @@ import {
   calculateRentalEstimate,
   ENQUIRY_PHONE_REGEX,
   ENQUIRY_REF_REGEX,
+  evaluateDateRangeVehicleAvailability,
   evaluateVehicleAvailability,
   generateReferenceCode,
   generateSafeDocId,
@@ -696,6 +699,7 @@ app.post(
       pickupLocation: pickupLocation.length >= 2 ? pickupLocation : 'Tiruchirappalli Hub',
       pickupDateTime: pickupDateTime.length >= 10 ? pickupDateTime : nowIso,
       dropoffDateTime: dropoffDateTime.length >= 10 ? dropoffDateTime : nextDayIso,
+      vehicleId: pending?.vehicleId,
       vehiclePreference: vehiclePreference.length >= 2 ? vehiclePreference : 'Self Drive Vehicle',
       estimatedHours,
       estimatedTotal: rentAmount,
@@ -719,6 +723,25 @@ app.post(
       res.status(500).json({ error: 'Unable to persist captured payment to Firestore.' });
       return;
     }
+
+    void sendBookingConfirmationEmail({
+      dedupeKey: `order:${orderId}`,
+      referenceCode,
+      paymentStatus: 'PAID',
+      customerName: customerName.length >= 2 ? customerName : 'Online Customer',
+      customerPhone,
+      customerEmail,
+      vehicleLabel: vehiclePreference.length >= 2 ? vehiclePreference : 'Self Drive Vehicle',
+      packageSummary: String(mergedNotes.packageSummary || pending?.packageSummary || ''),
+      pickupLocation: pickupLocation.length >= 2 ? pickupLocation : 'Tiruchirappalli Hub',
+      pickupDateTime: pickupDateTime.length >= 10 ? pickupDateTime : nowIso,
+      dropoffDateTime: dropoffDateTime.length >= 10 ? dropoffDateTime : nextDayIso,
+      includedKm,
+      rentAmount,
+      platformFeeAmount,
+      totalPaidAmount,
+      razorpayPaymentId: paymentId,
+    }).catch(() => {});
 
     res.json({
       received: true,
@@ -1129,6 +1152,65 @@ app.get('/api/vehicles', async (_req: Request, res: Response) => {
   }
 });
 
+// Public non-PII date-range availability endpoint for /cars
+app.get('/api/fleet/availability', async (req: Request, res: Response) => {
+  const pickupDateTime = sanitizeText(String(req.query.pickupDateTime || ''), 40);
+  const dropoffDateTime = sanitizeText(String(req.query.dropoffDateTime || ''), 40);
+
+  if (
+    !pickupDateTime ||
+    !dropoffDateTime ||
+    Number.isNaN(Date.parse(pickupDateTime)) ||
+    Number.isNaN(Date.parse(dropoffDateTime))
+  ) {
+    res.status(400).json({ error: 'Valid pickupDateTime and dropoffDateTime are required.' });
+    return;
+  }
+
+  try {
+    const [vehicles, activeSlots] = await Promise.all([
+      fetchPublishedVehiclesFromFirestore(firebaseConfig),
+      fetchActiveBookingSlotsFromFirestore(firebaseConfig),
+    ]);
+
+    const availability: Record<
+      string,
+      {
+        vehicleId: string;
+        totalUnits: number;
+        bookedUnits: number;
+        remainingUnits: number;
+        isAvailable: boolean;
+      }
+    > = {};
+
+    for (const v of vehicles) {
+      const dateAvail = evaluateDateRangeVehicleAvailability(
+        v,
+        activeSlots,
+        pickupDateTime,
+        dropoffDateTime,
+      );
+      availability[v.id] = {
+        vehicleId: v.id,
+        totalUnits: dateAvail.totalUnits,
+        bookedUnits: dateAvail.bookedUnits,
+        remainingUnits: dateAvail.remainingUnits,
+        isAvailable: dateAvail.isAvailableForDates,
+      };
+    }
+
+    res.json({
+      pickupDateTime,
+      dropoffDateTime,
+      availability,
+      items: Object.values(availability),
+    });
+  } catch {
+    res.status(502).json({ error: 'Unable to check fleet date availability right now.' });
+  }
+});
+
 app.post('/api/enquiries', async (req: Request, res: Response) => {
   const clientKey = req.ip || 'unknown';
   if (!checkPublicEnquiryRateLimit(clientKey)) {
@@ -1185,6 +1267,22 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     return;
   }
 
+  const activeSlots = await fetchActiveBookingSlotsFromFirestore(firebaseConfig);
+  const dateAvail = evaluateDateRangeVehicleAvailability(
+    vehicle,
+    activeSlots,
+    pickupDateTime,
+    dropoffDateTime,
+  );
+  if (!dateAvail.isAvailableForDates || dateAvail.remainingUnits <= 0) {
+    res.status(409).json({
+      error:
+        dateAvail.dateConflictMessage ||
+        `${vehicle.make} ${vehicle.model} is already booked for your selected dates.`,
+    });
+    return;
+  }
+
   const breakdown = computeAuthoritativeFeeBreakdown(estimate.estimatedTotal);
   const referenceCode = generateReferenceCode();
   const docId = generateSafeDocId('enq');
@@ -1203,6 +1301,7 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     pickupLocation,
     pickupDateTime,
     dropoffDateTime,
+    vehicleId: vehicle.id,
     vehiclePreference: sanitizeText(vehicleLabel, 100),
     estimatedHours: Math.max(24, Math.min(2160, estimate.totalHours)),
     estimatedTotal: estimate.estimatedTotal,
@@ -1221,6 +1320,23 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     });
     return;
   }
+
+  void sendBookingConfirmationEmail({
+    dedupeKey: `enquiry:${docId}`,
+    referenceCode,
+    paymentStatus: 'PENDING',
+    customerName,
+    customerPhone,
+    customerEmail,
+    vehicleLabel,
+    packageSummary: estimate.packageSummary,
+    pickupLocation,
+    pickupDateTime,
+    dropoffDateTime,
+    includedKm: estimate.includedKm,
+    rentAmount: breakdown.rentAmount,
+    platformFeeAmount: breakdown.platformFeeAmount,
+  }).catch(() => {});
 
   res.status(201).json({
     referenceCode,
@@ -1299,6 +1415,22 @@ app.post('/api/payments/create-order', async (req: Request, res: Response) => {
   const estimate = calculateRentalEstimate(pickupDateTime, dropoffDateTime, vehicle, rentPackage);
   if (!estimate.valid) {
     res.status(400).json({ error: estimate.errorMessage || 'Invalid pick-up or drop-off dates.' });
+    return;
+  }
+
+  const activeSlots = await fetchActiveBookingSlotsFromFirestore(firebaseConfig);
+  const dateAvail = evaluateDateRangeVehicleAvailability(
+    vehicle,
+    activeSlots,
+    pickupDateTime,
+    dropoffDateTime,
+  );
+  if (!dateAvail.isAvailableForDates || dateAvail.remainingUnits <= 0) {
+    res.status(409).json({
+      error:
+        dateAvail.dateConflictMessage ||
+        `${vehicle.make} ${vehicle.model} is already booked for your selected dates.`,
+    });
     return;
   }
 
@@ -1421,6 +1553,7 @@ app.post('/api/payments/verify', async (req: Request, res: Response) => {
     pickupLocation: order.pickupLocation,
     pickupDateTime: order.pickupDateTime,
     dropoffDateTime: order.dropoffDateTime,
+    vehicleId: order.vehicleId,
     vehiclePreference: order.vehicleLabel,
     estimatedHours: order.estimatedHours,
     estimatedTotal: order.rentAmount,
@@ -1444,6 +1577,25 @@ app.post('/api/payments/verify', async (req: Request, res: Response) => {
     });
     return;
   }
+
+  void sendBookingConfirmationEmail({
+    dedupeKey: `order:${razorpay_order_id}`,
+    referenceCode: order.referenceCode,
+    paymentStatus: 'PAID',
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    customerEmail: order.customerEmail,
+    vehicleLabel: order.vehicleLabel,
+    packageSummary: order.packageSummary,
+    pickupLocation: order.pickupLocation,
+    pickupDateTime: order.pickupDateTime,
+    dropoffDateTime: order.dropoffDateTime,
+    includedKm: order.includedKm,
+    rentAmount: order.rentAmount,
+    platformFeeAmount: order.platformFeeAmount,
+    totalPaidAmount: order.totalPayable,
+    razorpayPaymentId: razorpay_payment_id,
+  }).catch(() => {});
 
   res.json({
     verified: true,

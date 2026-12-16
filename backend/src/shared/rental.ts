@@ -1,5 +1,11 @@
 import { INCLUDED_KM_PER_DAY } from './fleetPresets.ts';
-import type { RentalEstimate, RentPackage, SeaterFilter, VehicleRecord } from './types.ts';
+import type {
+  BookingSlotRecord,
+  RentalEstimate,
+  RentPackage,
+  SeaterFilter,
+  VehicleRecord,
+} from './types.ts';
 
 export const ENQUIRY_PHONE_REGEX = /^[0-9+\-\s]{10,18}$/;
 export const ENQUIRY_REF_REGEX = /^GUNA-[A-Z0-9]+$/;
@@ -394,6 +400,106 @@ export function evaluateVehicleAvailability(
     canPayOnlineNow: true,
     badgeText: 'Available Now',
     detailText: vehicle.availabilityNote?.trim() || 'Ready for immediate pickup at Trichy hub.',
+  };
+}
+
+export function dateRangesOverlap(
+  aStartStr: string,
+  aEndStr: string,
+  bStartStr: string,
+  bEndStr: string,
+): boolean {
+  const aStart = Date.parse(aStartStr);
+  const aEnd = Date.parse(aEndStr);
+  const bStart = Date.parse(bStartStr);
+  const bEnd = Date.parse(bEndStr);
+  if ([aStart, aEnd, bStart, bEnd].some((ts) => Number.isNaN(ts))) {
+    return false;
+  }
+  return aStart < bEnd && aEnd > bStart;
+}
+
+export function evaluateDateRangeVehicleAvailability(
+  vehicle: Pick<
+    VehicleRecord,
+    | 'id'
+    | 'make'
+    | 'model'
+    | 'totalUnits'
+    | 'availabilityStatus'
+    | 'availableAfterDateTime'
+    | 'availabilityNote'
+  >,
+  activeSlots: BookingSlotRecord[],
+  requestedPickupDateTime?: string,
+  requestedDropoffDateTime?: string,
+): {
+  totalUnits: number;
+  bookedUnits: number;
+  remainingUnits: number;
+  isAvailableForDates: boolean;
+  dateBadgeText: string;
+  dateConflictMessage?: string;
+} {
+  const totalUnits = Math.max(1, Math.min(50, Math.round(vehicle.totalUnits || 1)));
+  const manualAvail = evaluateVehicleAvailability(vehicle, requestedPickupDateTime);
+
+  if (!manualAvail.canPayOnlineNow) {
+    return {
+      totalUnits,
+      bookedUnits: totalUnits,
+      remainingUnits: 0,
+      isAvailableForDates: false,
+      dateBadgeText: manualAvail.badgeText,
+      dateConflictMessage: manualAvail.detailText,
+    };
+  }
+
+  if (!requestedPickupDateTime || !requestedDropoffDateTime) {
+    return {
+      totalUnits,
+      bookedUnits: 0,
+      remainingUnits: totalUnits,
+      isAvailableForDates: true,
+      dateBadgeText: `${totalUnits} ${totalUnits === 1 ? 'Unit' : 'Units'} Available`,
+    };
+  }
+
+  const normalizedLabel = `${vehicle.make} ${vehicle.model}`.trim().toLowerCase();
+  const overlappingBookedUnits = activeSlots.filter((slot) => {
+    if (slot.status !== 'active') return false;
+    const matchesVehicle =
+      slot.vehicleId === vehicle.id ||
+      (Boolean(slot.vehicleLabel) && slot.vehicleLabel.trim().toLowerCase() === normalizedLabel);
+    if (!matchesVehicle) return false;
+    return dateRangesOverlap(
+      slot.pickupDateTime,
+      slot.dropoffDateTime,
+      requestedPickupDateTime,
+      requestedDropoffDateTime,
+    );
+  }).length;
+
+  const bookedUnits = Math.min(totalUnits, overlappingBookedUnits);
+  const remainingUnits = Math.max(0, totalUnits - bookedUnits);
+
+  if (remainingUnits <= 0) {
+    return {
+      totalUnits,
+      bookedUnits,
+      remainingUnits: 0,
+      isAvailableForDates: false,
+      dateBadgeText: 'Booked for Selected Dates',
+      dateConflictMessage: `All ${totalUnits === 1 ? 'units' : `${totalUnits} units`} of ${vehicle.make} ${vehicle.model} are already booked during your selected pickup and return dates. Please choose different dates or another available vehicle.`,
+    };
+  }
+
+  return {
+    totalUnits,
+    bookedUnits,
+    remainingUnits,
+    isAvailableForDates: true,
+    dateBadgeText: `${remainingUnits} ${remainingUnits === 1 ? 'Unit' : 'Units'} Available for Selected Dates`,
   };
 }
 

@@ -20,6 +20,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   Navigation,
   Phone,
   PhoneCall,
@@ -44,6 +45,7 @@ import type {
   PaymentGatewayConfig,
   RentPackage,
   SeaterFilter,
+  VehicleDateAvailability,
   VehicleRecord,
 } from '../types/rental';
 import {
@@ -347,8 +349,17 @@ export function FleetSection({
     razorpayPaymentId?: string;
     paidOnline: boolean;
     includedKm: number;
+    pickupLocation: string;
+    pickupDateTime: string;
+    dropoffDateTime: string;
   } | null>(null);
 
+  const [dateAvailabilityMap, setDateAvailabilityMap] = useState<
+    Record<string, VehicleDateAvailability>
+  >({});
+  const [checkingDateAvailability, setCheckingDateAvailability] = useState(false);
+
+  const hasManualSelectionRef = useRef(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
@@ -388,6 +399,70 @@ export function FleetSection({
     };
   }, []);
 
+  async function refreshDateAvailability(
+    pickupDateTime: string,
+    dropoffDateTime: string,
+  ): Promise<Record<string, VehicleDateAvailability> | null> {
+    if (!pickupDateTime || !dropoffDateTime) return null;
+    setCheckingDateAvailability(true);
+    try {
+      const qs = new URLSearchParams({ pickupDateTime, dropoffDateTime });
+      const res = await fetch(apiUrl(`/api/fleet/availability?${qs.toString()}`));
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => null)) as {
+        availability?: Record<string, VehicleDateAvailability>;
+      } | null;
+      if (data?.availability && typeof data.availability === 'object') {
+        setDateAvailabilityMap(data.availability);
+        return data.availability;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      setCheckingDateAvailability(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!hasSearched || !committedCriteria) return;
+    let active = true;
+    const pickup = committedCriteria.pickupDateTime;
+    const dropoff = committedCriteria.dropoffDateTime;
+    setCheckingDateAvailability(true);
+    const qs = new URLSearchParams({ pickupDateTime: pickup, dropoffDateTime: dropoff });
+    void fetch(apiUrl(`/api/fleet/availability?${qs.toString()}`))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { availability?: Record<string, VehicleDateAvailability> } | null) => {
+        if (!active || !data?.availability) return;
+        setDateAvailabilityMap(data.availability);
+        if (!hasManualSelectionRef.current) {
+          const matching = vehicles.filter((v) => matchesSeaterFilter(v, committedCriteria.seater));
+          const isVehicleReady = (v: VehicleRecord) => {
+            const manual = evaluateVehicleAvailability(v, pickup);
+            const dateInfo = data.availability?.[v.id];
+            return manual.canPayOnlineNow && (dateInfo ? dateInfo.isAvailable && dateInfo.remainingUnits > 0 : true);
+          };
+          const currentVehicle = matching.find((v) => v.id === selectedVehicleId);
+          if (!currentVehicle || !isVehicleReady(currentVehicle)) {
+            const firstOpen = matching.find(isVehicleReady);
+            if (firstOpen) {
+              onVehicleChange(firstOpen.id);
+            }
+          }
+        }
+      })
+      .catch(() => {
+        // Fail silently; server enforces authoritative check on submit
+      })
+      .finally(() => {
+        if (active) setCheckingDateAvailability(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasSearched, committedCriteria, vehicles, selectedVehicleId, onVehicleChange]);
+
   function handlePackageSelect(pkg: RentPackage) {
     const adjusted = getDefaultDateTimeRange(pkg, searchCriteria.pickupDateTime);
     const next: CarSearchCriteria = {
@@ -406,6 +481,7 @@ export function FleetSection({
     setSearchError(null);
     setBookingError(null);
     setSubmittedRef(null);
+    hasManualSelectionRef.current = false;
 
     const probeVehicle = vehicles[0] ?? {
       ratePer24Hours: 2000,
@@ -426,6 +502,7 @@ export function FleetSection({
     }
 
     const nextCommitted = { ...searchCriteria };
+    setDateAvailabilityMap({});
     setCommittedCriteria(nextCommitted);
     setHasSearched(true);
     setBookingStep(1);
@@ -445,6 +522,8 @@ export function FleetSection({
   }
 
   function handleResetSearch() {
+    hasManualSelectionRef.current = false;
+    setDateAvailabilityMap({});
     setHasSearched(false);
     setCommittedCriteria(null);
     setBookingStep(1);
@@ -458,18 +537,54 @@ export function FleetSection({
     if (!hasSearched || !committedCriteria) return [];
     return vehicles
       .filter((v) => matchesSeaterFilter(v, committedCriteria.seater))
-      .map((vehicle) => ({
-        vehicle,
-        estimate: calculateRentalEstimate(
+      .map((vehicle) => {
+        const estimate = calculateRentalEstimate(
           committedCriteria.pickupDateTime,
           committedCriteria.dropoffDateTime,
           vehicle,
           committedCriteria.rentPackage,
-        ),
-        availability: evaluateVehicleAvailability(vehicle, committedCriteria.pickupDateTime),
-      }))
+        );
+        const availability = evaluateVehicleAvailability(vehicle, committedCriteria.pickupDateTime);
+        const dateAvail = dateAvailabilityMap[vehicle.id];
+        const totalUnits =
+          dateAvail?.totalUnits ?? Math.max(1, Math.min(50, Math.round(vehicle.totalUnits || 1)));
+        const remainingUnits = !availability.canPayOnlineNow
+          ? 0
+          : dateAvail
+            ? dateAvail.remainingUnits
+            : totalUnits;
+        const isDateBookedOut =
+          availability.canPayOnlineNow &&
+          Boolean(dateAvail) &&
+          (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0);
+        const canBookForDates = availability.canPayOnlineNow && !isDateBookedOut;
+        const dateBadgeText = !availability.canPayOnlineNow
+          ? availability.badgeText
+          : isDateBookedOut
+            ? 'Booked for Selected Dates'
+            : checkingDateAvailability && !dateAvail
+              ? 'Checking dates...'
+              : `${remainingUnits} ${remainingUnits === 1 ? 'Unit' : 'Units'} Available for Selected Dates`;
+        const dateDetailText = isDateBookedOut
+          ? `All ${totalUnits === 1 ? 'units' : `${totalUnits} units`} of ${vehicle.make} ${vehicle.model} are already booked during your selected dates. Choose different dates or select another available car.`
+          : availability.detailText;
+
+        return {
+          vehicle,
+          estimate,
+          availability,
+          dateStatus: {
+            totalUnits,
+            remainingUnits,
+            isDateBookedOut,
+            canBookForDates,
+            dateBadgeText,
+            dateDetailText,
+          },
+        };
+      })
       .sort((a, b) => a.estimate.estimatedTotal - b.estimate.estimatedTotal);
-  }, [vehicles, hasSearched, committedCriteria]);
+  }, [vehicles, hasSearched, committedCriteria, dateAvailabilityMap, checkingDateAvailability]);
 
   const selectedMatch = useMemo(() => {
     if (matchedResults.length === 0) return null;
@@ -487,6 +602,7 @@ export function FleetSection({
   }, [selectedMatch, paymentConfig.feePercent]);
 
   function handleChooseVehicle(vehicleId: string) {
+    hasManualSelectionRef.current = true;
     onVehicleChange(vehicleId);
     setBookingError(null);
     setTermsAccepted(false);
@@ -508,6 +624,11 @@ export function FleetSection({
     const chosenVehicle = selectedMatch?.vehicle;
     if (!chosenVehicle) {
       setBookingError('Please search and select a car first.');
+      return;
+    }
+
+    if (selectedMatch && !selectedMatch.dateStatus.canBookForDates) {
+      setBookingError(selectedMatch.dateStatus.dateDetailText);
       return;
     }
 
@@ -588,6 +709,13 @@ export function FleetSection({
       setBookingError(avail.detailText);
       return;
     }
+    const dateAvail = dateAvailabilityMap[chosenVehicle.id];
+    if (dateAvail && (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0)) {
+      setBookingError(
+        `All units of ${chosenVehicle.make} ${chosenVehicle.model} are already booked during your selected dates. Please pick different dates or another available vehicle.`,
+      );
+      return;
+    }
 
     const check = validateCustomerInputs();
     if (!check.valid) return;
@@ -638,6 +766,12 @@ export function FleetSection({
       };
 
       if (!orderRes.ok || !orderData.orderId || !orderData.keyId || !orderData.amountPaise) {
+        if (orderRes.status === 409) {
+          void refreshDateAvailability(
+            activeCriteria.pickupDateTime,
+            activeCriteria.dropoffDateTime,
+          );
+        }
         setBookingError(
           orderData.error || 'Unable to start Razorpay checkout. You can submit an enquiry below.',
         );
@@ -709,6 +843,9 @@ export function FleetSection({
                   verifyData.razorpayPaymentId || rzpResponse.razorpay_payment_id,
                 paidOnline: true,
                 includedKm: verifyData.includedKm ?? orderData.includedKm ?? 300,
+                pickupLocation: activeCriteria.pickupLocation,
+                pickupDateTime: activeCriteria.pickupDateTime,
+                dropoffDateTime: activeCriteria.dropoffDateTime,
               });
               setBookingStep(3);
               setTermsAccepted(false);
@@ -769,6 +906,14 @@ export function FleetSection({
       return;
     }
 
+    const dateAvail = dateAvailabilityMap[chosenVehicle.id];
+    if (dateAvail && (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0)) {
+      setBookingError(
+        `All units of ${chosenVehicle.make} ${chosenVehicle.model} are already booked during your selected dates. Please pick different dates or another available vehicle.`,
+      );
+      return;
+    }
+
     const check = validateCustomerInputs();
     if (!check.valid) return;
 
@@ -802,6 +947,12 @@ export function FleetSection({
       };
 
       if (!response.ok || !data.referenceCode) {
+        if (response.status === 409) {
+          void refreshDateAvailability(
+            activeCriteria.pickupDateTime,
+            activeCriteria.dropoffDateTime,
+          );
+        }
         setBookingError(
           data.error ||
             'Could not submit your enquiry right now. Please try again or call 95976 83160 directly.',
@@ -820,6 +971,9 @@ export function FleetSection({
             .platformFeeAmount,
         paidOnline: false,
         includedKm: data.includedKm ?? estimate.includedKm,
+        pickupLocation: activeCriteria.pickupLocation,
+        pickupDateTime: activeCriteria.pickupDateTime,
+        dropoffDateTime: activeCriteria.dropoffDateTime,
       });
       setBookingStep(3);
       setTermsAccepted(false);
@@ -1307,6 +1461,29 @@ export function FleetSection({
                   </div>
                   <div className="flex flex-wrap sm:flex-col gap-3 shrink-0">
                     <a
+                      href={`https://wa.me/919597683160?text=${encodeURIComponent(
+                        [
+                          'Hello GUNA Rent A Car! Here is my booking confirmation:',
+                          `Booking ID: ${submittedRef.referenceCode}`,
+                          `Vehicle: ${submittedRef.vehicleLabel} (${submittedRef.packageSummary})`,
+                          `Pickup: ${submittedRef.pickupDateTime.replace('T', ' ')}`,
+                          `Return: ${submittedRef.dropoffDateTime.replace('T', ' ')}`,
+                          `Location: ${submittedRef.pickupLocation}`,
+                          `Payment Status: ${
+                            submittedRef.paidOnline
+                              ? `PAID (${formatINR(submittedRef.totalPaidAmount ?? submittedRef.rentAmount)}${submittedRef.razorpayPaymentId ? ` · ID: ${submittedRef.razorpayPaymentId}` : ''})`
+                              : `PENDING (${formatINR(submittedRef.rentAmount)} estimated rent)`
+                          }`,
+                        ].join('\n'),
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Share / Save Confirmation on WhatsApp</span>
+                    </a>
+                    <a
                       href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
                       className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
                     >
@@ -1557,10 +1734,22 @@ export function FleetSection({
                   </span>
                 </label>
 
-                {!selectedMatch.availability.canPayOnlineNow && (
-                  <div className="w-full flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-300/80 rounded-2xl px-3.5 py-2.5">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
-                    <span>{selectedMatch.availability.detailText}</span>
+                {!selectedMatch.dateStatus.canBookForDates && (
+                  <div
+                    role="alert"
+                    className={`w-full flex items-start gap-2 text-xs rounded-2xl px-3.5 py-2.5 border ${
+                      selectedMatch.dateStatus.isDateBookedOut
+                        ? 'text-red-900 bg-red-50 border-red-300/80'
+                        : 'text-amber-900 bg-amber-50 border-amber-300/80'
+                    }`}
+                  >
+                    <AlertCircle
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        selectedMatch.dateStatus.isDateBookedOut ? 'text-red-700' : 'text-amber-700'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{selectedMatch.dateStatus.dateDetailText}</span>
                   </div>
                 )}
 
@@ -1573,7 +1762,7 @@ export function FleetSection({
                   </p>
                 )}
 
-                {/* Step 3 Action Controls (Disabled until checkbox is ticked) */}
+                {/* Step 3 Action Controls (Disabled until checkbox is ticked and dates are available) */}
                 <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
@@ -1588,7 +1777,7 @@ export function FleetSection({
                   </button>
 
                   <div className="flex flex-col sm:items-end gap-2.5 flex-1">
-                    {paymentConfig.configured && selectedMatch.availability.canPayOnlineNow ? (
+                    {paymentConfig.configured && selectedMatch.dateStatus.canBookForDates ? (
                       <>
                         <motion.button
                           whileHover={termsAccepted ? { y: -1 } : undefined}
@@ -1622,16 +1811,30 @@ export function FleetSection({
                       </>
                     ) : (
                       <motion.button
-                        whileHover={termsAccepted ? { y: -1 } : undefined}
-                        whileTap={termsAccepted ? { scale: 0.985 } : undefined}
+                        whileHover={
+                          termsAccepted && selectedMatch.dateStatus.canBookForDates
+                            ? { y: -1 }
+                            : undefined
+                        }
+                        whileTap={
+                          termsAccepted && selectedMatch.dateStatus.canBookForDates
+                            ? { scale: 0.985 }
+                            : undefined
+                        }
                         type="button"
-                        disabled={!termsAccepted || submitting}
+                        disabled={
+                          !termsAccepted || submitting || !selectedMatch.dateStatus.canBookForDates
+                        }
                         onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
                         className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                       >
                         <Send className="w-4 h-4" aria-hidden="true" />
                         <span>
-                          {submitting ? 'Confirming Enquiry...' : 'Confirm Booking Enquiry'}
+                          {!selectedMatch.dateStatus.canBookForDates
+                            ? 'Booked for Selected Dates'
+                            : submitting
+                              ? 'Confirming Enquiry...'
+                              : 'Confirm Booking Enquiry'}
                         </span>
                       </motion.button>
                     )}
@@ -1690,7 +1893,7 @@ export function FleetSection({
                 ) : (
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
-                      {matchedResults.map(({ vehicle, estimate, availability }, index) => {
+                      {matchedResults.map(({ vehicle, estimate, availability, dateStatus }, index) => {
                         const isSelected = selectedMatch?.vehicle.id === vehicle.id;
                         const seatingLabel =
                           vehicle.seatingCapacity > 0
@@ -1714,7 +1917,7 @@ export function FleetSection({
                             }}
                             className={`group flex flex-col rounded-3xl overflow-hidden hover-lift-desktop ${
                               isSelected ? 'light-bento-featured' : 'light-bento'
-                            }`}
+                            } ${dateStatus.isDateBookedOut ? 'opacity-90' : ''}`}
                           >
                             {/* Car Photo — revealed strictly after customer search */}
                             <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120E0B] border-b border-black/[0.06]">
@@ -1725,15 +1928,16 @@ export function FleetSection({
                               />
                               <span
                                 className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-full backdrop-blur-md border ${
-                                  availability.status === 'available'
-                                    ? 'bg-emerald-950/85 text-emerald-200 border-emerald-400/40'
-                                    : availability.status === 'unavailable'
-                                      ? 'bg-red-950/85 text-red-200 border-red-400/40'
-                                      : 'bg-amber-950/85 text-amber-200 border-amber-400/40'
+                                  dateStatus.isDateBookedOut || availability.status === 'unavailable'
+                                    ? 'bg-red-950/90 text-red-200 border-red-400/45'
+                                    : availability.status === 'available_after' &&
+                                        !availability.canPayOnlineNow
+                                      ? 'bg-amber-950/85 text-amber-200 border-amber-400/40'
+                                      : 'bg-emerald-950/85 text-emerald-200 border-emerald-400/40'
                                 }`}
                               >
                                 <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                <span>{availability.badgeText}</span>
+                                <span>{dateStatus.dateBadgeText}</span>
                               </span>
                             </div>
 
@@ -1772,12 +1976,14 @@ export function FleetSection({
 
                               <p
                                 className={`mt-2.5 text-xs leading-relaxed font-medium ${
-                                  availability.canPayOnlineNow
-                                    ? 'text-emerald-700'
-                                    : 'text-amber-700'
+                                  dateStatus.isDateBookedOut
+                                    ? 'text-red-700'
+                                    : dateStatus.canBookForDates
+                                      ? 'text-emerald-700'
+                                      : 'text-amber-700'
                                 }`}
                               >
-                                {availability.detailText}
+                                {dateStatus.dateDetailText}
                               </p>
 
                               <p className="mt-2.5 text-sm text-[#5A524C] leading-relaxed flex-1">
@@ -1790,12 +1996,25 @@ export function FleetSection({
                                 </span>
                                 <button
                                   type="button"
+                                  disabled={!dateStatus.canBookForDates}
                                   onClick={() => handleChooseVehicle(vehicle.id)}
-                                  className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                                    isSelected ? 'btn-amber-pill' : 'btn-light-pill'
+                                  className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                                    !dateStatus.canBookForDates
+                                      ? 'rounded-full bg-red-50 text-red-700 border border-red-200 cursor-not-allowed opacity-85'
+                                      : isSelected
+                                        ? 'btn-amber-pill cursor-pointer'
+                                        : 'btn-light-pill cursor-pointer'
                                   }`}
                                 >
-                                  {isSelected ? (
+                                  {!dateStatus.canBookForDates ? (
+                                    <span>
+                                      {dateStatus.isDateBookedOut
+                                        ? 'Booked for Dates'
+                                        : availability.status === 'unavailable'
+                                          ? 'Unavailable'
+                                          : 'Adjust Time'}
+                                    </span>
+                                  ) : isSelected ? (
                                     <>
                                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                       <span>Selected</span>
@@ -1885,10 +2104,24 @@ export function FleetSection({
 
                           {/* Right: Continue to Step 2 Terms & Conditions CTA */}
                           <div className="flex flex-col items-stretch sm:items-end justify-center gap-3 lg:w-80 shrink-0">
-                            {!selectedMatch.availability.canPayOnlineNow && (
-                              <div className="w-full flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-300/80 rounded-2xl px-3.5 py-2.5">
-                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
-                                <span>{selectedMatch.availability.detailText}</span>
+                            {!selectedMatch.dateStatus.canBookForDates && (
+                              <div
+                                role="alert"
+                                className={`w-full flex items-start gap-2 text-xs rounded-2xl px-3.5 py-2.5 border ${
+                                  selectedMatch.dateStatus.isDateBookedOut
+                                    ? 'text-red-900 bg-red-50 border-red-300/80'
+                                    : 'text-amber-900 bg-amber-50 border-amber-300/80'
+                                }`}
+                              >
+                                <AlertCircle
+                                  className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                    selectedMatch.dateStatus.isDateBookedOut
+                                      ? 'text-red-700'
+                                      : 'text-amber-700'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span>{selectedMatch.dateStatus.dateDetailText}</span>
                               </div>
                             )}
 
@@ -1902,13 +2135,24 @@ export function FleetSection({
                             )}
 
                             <motion.button
-                              whileHover={{ y: -1 }}
-                              whileTap={{ scale: 0.985 }}
+                              whileHover={
+                                selectedMatch.dateStatus.canBookForDates ? { y: -1 } : undefined
+                              }
+                              whileTap={
+                                selectedMatch.dateStatus.canBookForDates ? { scale: 0.985 } : undefined
+                              }
                               type="button"
+                              disabled={!selectedMatch.dateStatus.canBookForDates}
                               onClick={handleProceedToTerms}
-                              className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                              className="btn-amber-pill w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                             >
-                              {currentUser ? (
+                              {!selectedMatch.dateStatus.canBookForDates ? (
+                                <span>
+                                  {selectedMatch.dateStatus.isDateBookedOut
+                                    ? 'Booked for Selected Dates'
+                                    : 'Select Another Date / Car'}
+                                </span>
+                              ) : currentUser ? (
                                 <>
                                   <span>Continue to Terms &amp; Conditions</span>
                                   <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />

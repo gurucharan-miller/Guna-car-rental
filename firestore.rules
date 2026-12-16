@@ -81,7 +81,7 @@ service cloud.firestore {
           'published', 'primaryPhotoUrl', 'photos', 'notes',
           'availabilityStatus', 'availableAfterDateTime',
           'availabilityNote', 'availabilityUpdatedAt',
-          'liveTrackingUrl',
+          'liveTrackingUrl', 'totalUnits',
           'createdAt', 'updatedAt'
         ])
         && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
@@ -107,6 +107,7 @@ service cloud.firestore {
         && (!('availabilityNote' in data) || (data.availabilityNote is string && data.availabilityNote.size() <= 160))
         && (!('availabilityUpdatedAt' in data) || (data.availabilityUpdatedAt is string && data.availabilityUpdatedAt.size() <= 40))
         && (!('liveTrackingUrl' in data) || (data.liveTrackingUrl is string && data.liveTrackingUrl.size() <= 500 && (data.liveTrackingUrl == '' || data.liveTrackingUrl.matches('^https://.+'))))
+        && (!('totalUnits' in data) || (data.totalUnits is number && data.totalUnits >= 1 && data.totalUnits <= 50))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -175,6 +176,29 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBookingSlot(data) {
+      return data.keys().hasAll([
+          'vehicleId', 'vehicleLabel', 'pickupDateTime', 'dropoffDateTime',
+          'status', 'referenceCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'vehicleId', 'vehicleLabel', 'pickupDateTime', 'dropoffDateTime',
+          'status', 'referenceCode', 'razorpayOrderId', 'razorpayPaymentId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 128
+        && data.vehicleLabel is string && data.vehicleLabel.size() >= 2 && data.vehicleLabel.size() <= 100
+        && data.pickupDateTime is string && data.pickupDateTime.size() >= 10 && data.pickupDateTime.size() <= 40
+        && data.dropoffDateTime is string && data.dropoffDateTime.size() >= 10 && data.dropoffDateTime.size() <= 40
+        && data.status in ['active', 'released']
+        && data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 24
+        && data.referenceCode.matches('^GUNA-[A-Z0-9]+$')
+        && (!('razorpayOrderId' in data) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 60))
+        && (!('razorpayPaymentId' in data) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection: /admins/{adminUid} ---
     match /admins/{adminUid} {
       allow get: if isVerifiedEmail() && isValidId(adminUid) && (
@@ -238,7 +262,7 @@ service cloud.firestore {
           'published', 'primaryPhotoUrl', 'photos', 'notes',
           'availabilityStatus', 'availableAfterDateTime',
           'availabilityNote', 'availabilityUpdatedAt',
-          'liveTrackingUrl',
+          'liveTrackingUrl', 'totalUnits',
           'updatedAt'
         ])
         && isAdmin();
@@ -276,6 +300,35 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'paymentStatus', 'updatedAt'])
         && isAdmin();
       allow delete: if isVerifiedEmail() && isValidId(enquiryId) && isAdmin();
+    }
+
+    // --- Collection: /bookingSlots/{slotId} ---
+    // Non-PII date-range reservation windows enabling overlap availability checks without exposing customer PII.
+    match /bookingSlots/{slotId} {
+      allow get: if isValidId(slotId) && (existing().status == 'active' || isAdmin());
+      allow list: if existing().status == 'active' || isAdmin();
+      allow create: if isValidId(slotId)
+        && isValidBookingSlot(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().status == 'active'
+            && 'razorpayOrderId' in incoming() && incoming().razorpayOrderId.matches('^order_[A-Za-z0-9]{8,40}$')
+            && 'razorpayPaymentId' in incoming() && incoming().razorpayPaymentId.matches('^pay_[A-Za-z0-9]{8,40}$')
+          )
+          || (isVerifiedEmail() && isAdmin())
+        );
+      allow update: if isVerifiedEmail()
+        && isValidId(slotId)
+        && isValidBookingSlot(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'vehicleId', 'vehicleLabel', 'pickupDateTime', 'dropoffDateTime', 'status', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(slotId) && isAdmin();
     }
   }
 }

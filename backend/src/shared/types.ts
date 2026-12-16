@@ -41,8 +41,27 @@ export interface VehicleRecord {
   availabilityNote?: string;
   availabilityUpdatedAt?: string;
   liveTrackingUrl?: string;
+  totalUnits?: number;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface BookingSlotRecord {
+  id: string;
+  vehicleId: string;
+  vehicleLabel: string;
+  pickupDateTime: string;
+  dropoffDateTime: string;
+  status: 'active' | 'released';
+  referenceCode: string;
+}
+
+export interface VehicleDateAvailability {
+  vehicleId: string;
+  totalUnits: number;
+  bookedUnits: number;
+  remainingUnits: number;
+  isAvailable: boolean;
 }
 
 export type EnquiryStatus = 'new' | 'contacted' | 'confirmed' | 'completed' | 'cancelled';

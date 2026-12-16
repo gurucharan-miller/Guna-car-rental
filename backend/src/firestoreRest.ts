@@ -1,5 +1,6 @@
 import { CONFIRMED_FLEET_PRESETS } from './shared/fleetPresets.ts';
 import type {
+  BookingSlotRecord,
   EnquirySource,
   PaymentStatus,
   VehicleAvailabilityStatus,
@@ -138,12 +139,70 @@ export async function fetchPublishedVehiclesFromFirestore(
         availableAfterDateTime: String(decodeValue(f.availableAfterDateTime) || ''),
         availabilityNote: String(decodeValue(f.availabilityNote) || ''),
         availabilityUpdatedAt: String(decodeValue(f.availabilityUpdatedAt) || ''),
+        totalUnits: Math.max(1, Math.min(50, Math.round(Number(decodeValue(f.totalUnits) || 1)))),
       });
     }
 
     return vehicles.length > 0 ? vehicles : CONFIRMED_FLEET_PRESETS;
   } catch {
     return CONFIRMED_FLEET_PRESETS;
+  }
+}
+
+export async function fetchActiveBookingSlotsFromFirestore(
+  cfg: ServerFirebaseConfig,
+): Promise<BookingSlotRecord[]> {
+  const dbPath = getDatabasePath(cfg);
+  const url = `https://firestore.googleapis.com/v1/${dbPath}/documents:runQuery?key=${encodeURIComponent(cfg.apiKey)}`;
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'bookingSlots' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'active' },
+            },
+          },
+          limit: 200,
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      return [];
+    }
+
+    const rows = (await res.json()) as Array<{
+      document?: { name: string; fields?: Record<string, FirestoreValue> };
+    }>;
+
+    const slots: BookingSlotRecord[] = [];
+    for (const row of rows) {
+      if (!row.document?.fields) continue;
+      const id = row.document.name.split('/').pop() || '';
+      const f = row.document.fields;
+      const statusRaw = String(decodeValue(f.status) || 'active');
+      if (statusRaw !== 'active') continue;
+
+      slots.push({
+        id,
+        vehicleId: String(decodeValue(f.vehicleId) || ''),
+        vehicleLabel: String(decodeValue(f.vehicleLabel) || ''),
+        pickupDateTime: String(decodeValue(f.pickupDateTime) || ''),
+        dropoffDateTime: String(decodeValue(f.dropoffDateTime) || ''),
+        status: 'active',
+        referenceCode: String(decodeValue(f.referenceCode) || ''),
+      });
+    }
+    return slots;
+  } catch {
+    return [];
   }
 }
 
@@ -156,6 +215,7 @@ export interface ServerEnquiryCreateInput {
   pickupLocation: string;
   pickupDateTime: string;
   dropoffDateTime: string;
+  vehicleId?: string;
   vehiclePreference: string;
   estimatedHours: number;
   estimatedTotal: number;
@@ -214,25 +274,65 @@ export async function createEnquiryInFirestore(
     fields.razorpayPaymentId = encodeValue(input.razorpayPaymentId);
   }
 
+  const writes: Array<Record<string, unknown>> = [
+    {
+      update: {
+        name: docName,
+        fields,
+      },
+      currentDocument: { exists: false },
+      updateTransforms: [
+        { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
+        { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+      ],
+    },
+  ];
+
+  if (
+    input.status === 'confirmed' &&
+    input.paymentStatus === 'paid' &&
+    input.razorpayOrderId &&
+    input.razorpayPaymentId
+  ) {
+    const slotDocName = `${dbPath}/documents/bookingSlots/${encodeURIComponent(input.docId)}`;
+    const resolvedVehicleId =
+      (input.vehicleId || '').trim() ||
+      input.vehiclePreference
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
+        .slice(0, 80) ||
+      'vehicle';
+
+    const slotFields: Record<string, FirestoreValue> = {
+      vehicleId: encodeValue(resolvedVehicleId.slice(0, 128)),
+      vehicleLabel: encodeValue(input.vehiclePreference.slice(0, 100)),
+      pickupDateTime: encodeValue(input.pickupDateTime.slice(0, 40)),
+      dropoffDateTime: encodeValue(input.dropoffDateTime.slice(0, 40)),
+      status: encodeValue('active'),
+      referenceCode: encodeValue(input.referenceCode.slice(0, 24)),
+      razorpayOrderId: encodeValue(input.razorpayOrderId.slice(0, 60)),
+      razorpayPaymentId: encodeValue(input.razorpayPaymentId.slice(0, 60)),
+    };
+
+    writes.push({
+      update: {
+        name: slotDocName,
+        fields: slotFields,
+      },
+      currentDocument: { exists: false },
+      updateTransforms: [
+        { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
+        { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+      ],
+    });
+  }
+
   try {
     const res = await fetch(commitUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        writes: [
-          {
-            update: {
-              name: docName,
-              fields,
-            },
-            currentDocument: { exists: false },
-            updateTransforms: [
-              { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
-              { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
-            ],
-          },
-        ],
-      }),
+      body: JSON.stringify({ writes }),
     });
 
     if (!res.ok) {

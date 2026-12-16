@@ -35,6 +35,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   Navigation,
   Phone,
   Plus,
@@ -156,6 +157,7 @@ interface VehicleFormState {
   photos: VehiclePhoto[];
   notes: string;
   liveTrackingUrl: string;
+  totalUnits: number;
 }
 
 function emptyVehicleForm(): VehicleFormState {
@@ -178,6 +180,7 @@ function emptyVehicleForm(): VehicleFormState {
     photos: [],
     notes: '',
     liveTrackingUrl: '',
+    totalUnits: 1,
   };
 }
 
@@ -197,6 +200,43 @@ interface GpsLiveApiResponse {
   vehicles?: GpsVehicleTelemetry[];
   fetchedAt?: string;
   error?: string;
+}
+
+function buildAdminWhatsAppCustomerUrl(item: CustomerEnquiryRecord): string | null {
+  const digits = item.customerPhone.replace(/\D/g, '');
+  if (digits.length < 10) return null;
+  const waNumber =
+    digits.length === 10
+      ? `91${digits}`
+      : digits.startsWith('0') && digits.length === 11
+        ? `91${digits.slice(1)}`
+        : digits;
+
+  const isPaid = item.paymentStatus === 'paid';
+  const rentLine = isPaid
+    ? `Payment Status: PAID (${formatINR(item.totalPaidAmount ?? item.estimatedTotal)}${item.razorpayPaymentId ? ` · Razorpay ID: ${item.razorpayPaymentId}` : ''})`
+    : `Estimated Rental Fare: ${formatINR(item.rentAmount ?? item.estimatedTotal)} (Payment Status: PENDING)`;
+
+  const message = [
+    `Hello ${item.customerName}, thank you for booking with *GUNA Rent A Car (Tiruchirappalli)*!`,
+    '',
+    `*Booking Ref:* ${item.referenceCode}`,
+    `*Vehicle:* ${item.vehiclePreference}`,
+    `*Pickup:* ${item.pickupDateTime.replace('T', ' ')}`,
+    `*Return:* ${item.dropoffDateTime.replace('T', ' ')}`,
+    `*Hub Location:* ${item.pickupLocation}`,
+    `*${rentLine}*`,
+    '*Refundable Security Deposit:* ₹10,000 OR Two-Wheeler with Original RC (offline at pickup)',
+    '',
+    '*Mandatory Original Documents (No Cheque Leaf Required):*',
+    '• Original Driving Licence + Original Aadhaar Card',
+    '• Original Ration Card OR Original Passport',
+    '• Full-to-Full Fuel Policy',
+    '',
+    '24/7 Support: 95976 83160 / 98424 07150',
+  ].join('\n');
+
+  return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
 }
 
 export function AdminDashboard({
@@ -674,6 +714,50 @@ export function AdminDashboard({
         adminNotes: sanitizeText(draftAdminNotes, 500),
         updatedAt: serverTimestamp(),
       });
+
+      // Keep non-PII /bookingSlots/{enquiry.id} in sync for date-range double-booking prevention
+      const matchedVehicle = vehicles.find(
+        (v) =>
+          `${v.make} ${v.model}`.trim().toLowerCase() ===
+          enquiry.vehiclePreference.trim().toLowerCase(),
+      );
+      const slotVehicleId =
+        matchedVehicle?.id || generateSafeDocId(enquiry.vehiclePreference.toLowerCase());
+      const slotRef = doc(db, 'bookingSlots', enquiry.id);
+      const slotSnap = await getDoc(slotRef);
+
+      if (draftStatus === 'confirmed') {
+        if (slotSnap.exists()) {
+          await updateDoc(slotRef, {
+            vehicleId: slotVehicleId,
+            vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
+            pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
+            dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
+            status: 'active',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(slotRef, {
+            vehicleId: slotVehicleId,
+            vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
+            pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
+            dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
+            status: 'active',
+            referenceCode: enquiry.referenceCode,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } else if (
+        (draftStatus === 'completed' || draftStatus === 'cancelled') &&
+        slotSnap.exists()
+      ) {
+        await updateDoc(slotRef, {
+          status: 'released',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
       setEditingEnquiryId(null);
       setFeedbackMessage(`Updated enquiry ${enquiry.referenceCode}.`);
       await loadEnquiries();
@@ -781,6 +865,7 @@ export function AdminDashboard({
       photos: vehicle.photos ?? [],
       notes: vehicle.notes ?? '',
       liveTrackingUrl: vehicle.liveTrackingUrl ?? '',
+      totalUnits: Math.max(1, Math.min(50, Math.round(vehicle.totalUnits || 1))),
     });
     setConfirmDeleteVehicleId(null);
     setFeedbackMessage(null);
@@ -1146,6 +1231,7 @@ export function AdminDashboard({
       photos: formState.photos.slice(0, 12),
       notes: sanitizeText(formState.notes, 400),
       liveTrackingUrl: trimmedLiveTrackingUrl.slice(0, 500),
+      totalUnits: Math.max(1, Math.min(50, Math.round(Number(formState.totalUnits) || 1))),
       updatedAt: serverTimestamp(),
     };
 
@@ -1685,9 +1771,7 @@ export function AdminDashboard({
                     <span>{signingIn ? 'Signing In...' : 'Continue with Google'}</span>
                   </motion.button>
                   <p className="text-[11px] text-center text-[#C9BEB2] leading-relaxed px-2">
-                    Recommended for authorized admins (
-                    <span className="text-[#FFB86C] font-medium">gunaselfdrive@gmail.com</span>) — no
-                    separate website password required.
+                    Recommended for authorized admins — no separate website password required.
                   </p>
                 </div>
 
@@ -2466,7 +2550,11 @@ export function AdminDashboard({
                                 {vehicle.seatingCapacity > 0
                                   ? `${vehicle.seatingCapacity}-Seater`
                                   : 'Pending'}{' '}
-                                · {vehicle.transmission} · {vehicle.fuelType}
+                                · {vehicle.transmission} · {vehicle.fuelType} ·{' '}
+                                {Math.max(1, Math.round(vehicle.totalUnits || 1))}{' '}
+                                {Math.max(1, Math.round(vehicle.totalUnits || 1)) === 1
+                                  ? 'Unit'
+                                  : 'Units'}
                               </p>
                             </div>
                           </div>
@@ -2866,7 +2954,7 @@ export function AdminDashboard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
                       Mileage Min
@@ -2898,6 +2986,28 @@ export function AdminDashboard({
                         setFormState((s) => ({
                           ...s,
                           mileageMaxKmpl: Number(e.target.value),
+                        }))
+                      }
+                      className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="vehicle-total-units"
+                      className="block text-xs font-semibold text-[#E7DED4] mb-1"
+                    >
+                      Total Fleet Units
+                    </label>
+                    <input
+                      id="vehicle-total-units"
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={formState.totalUnits}
+                      onChange={(e) =>
+                        setFormState((s) => ({
+                          ...s,
+                          totalUnits: Number(e.target.value),
                         }))
                       }
                       className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
@@ -3536,7 +3646,23 @@ export function AdminDashboard({
                             )}
                           </div>
 
-                          <div className="shrink-0">
+                          <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2">
+                            {(() => {
+                              const waUrl = buildAdminWhatsAppCustomerUrl(item);
+                              if (!waUrl) return null;
+                              return (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>WhatsApp Customer</span>
+                                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                </a>
+                              );
+                            })()}
                             {!isEditing ? (
                               <button
                                 type="button"
