@@ -84,7 +84,7 @@ const HOW_IT_WORKS_STEPS = [
     number: '01',
     title: 'Search Package, Seater & Dates',
     description:
-      'Pick Hourly, Daily, Weekly, or Monthly package, choose 5 or 7 seater, pickup hub, and dates to reveal matching cars and live pricing.',
+      'Pick Half Day, Daily, Weekly, or Monthly package, choose 5 or 7 seater, pickup hub, and dates to reveal matching cars and live pricing.',
   },
   {
     number: '02',
@@ -231,14 +231,14 @@ export default function App() {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activePolicy, setActivePolicy] = useState<PolicyDocumentType | null>(null);
   const [customerUser, setCustomerUser] = useState<FirebaseUser | null>(null);
-  const [authInitialized, setAuthInitialized] = useState(false);
   const [authProfileTick, setAuthProfileTick] = useState(0);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalReason, setAuthModalReason] = useState<string | null>(null);
   const [autoSearchSignal, setAutoSearchSignal] = useState(0);
+  const [postAuthBookingSignal, setPostAuthBookingSignal] = useState(0);
   const pendingSectionRef = useRef<string | null>(null);
   const pendingPostAuthActionRef = useRef<(() => void) | null>(null);
-  const autoPromptedCarsRef = useRef(false);
+  const pendingBookingVehicleIdRef = useRef<string | null>(null);
 
   const storefrontPage = getStorefrontPageFromPath(routePath);
   const customerDisplayName = authProfileTick >= 0 ? customerUser?.displayName || '' : '';
@@ -246,7 +246,6 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setCustomerUser(nextUser);
-      setAuthInitialized(true);
       setAuthProfileTick((t) => t + 1);
       if (nextUser && pendingPostAuthActionRef.current) {
         const pending = pendingPostAuthActionRef.current;
@@ -442,68 +441,41 @@ export default function App() {
     void loadPublishedFleet();
   }, [loadPublishedFleet]);
 
-  const requireAuthForCars = useCallback(
-    (options?: { beforeNavigate?: () => void; autoSearchAfterAuth?: boolean }) => {
-      const goToCars = () => {
-        options?.beforeNavigate?.();
-        navigate('/cars');
-        if (options?.autoSearchAfterAuth) {
-          setAutoSearchSignal((s) => s + 1);
-        }
-      };
-
-      if (customerUser) {
-        goToCars();
-        return;
-      }
-
+  const requestAuthForBooking = useCallback(
+    (vehicleId: string, reason?: string) => {
+      pendingBookingVehicleIdRef.current = vehicleId;
+      setSelectedVehicleId(vehicleId);
       pendingPostAuthActionRef.current = () => {
-        options?.beforeNavigate?.();
+        const preservedId = pendingBookingVehicleIdRef.current ?? vehicleId;
+        pendingBookingVehicleIdRef.current = null;
+        setSelectedVehicleId(preservedId);
         navigate('/cars');
-        setAutoSearchSignal((s) => s + 1);
+        setPostAuthBookingSignal((s) => s + 1);
       };
-      openAuthModal('Sign in to search and view available cars.');
+      openAuthModal(
+        reason || 'Sign in or create a free customer account to complete your car booking.',
+      );
     },
-    [customerUser, navigate, openAuthModal],
+    [navigate, openAuthModal],
   );
 
-  useEffect(() => {
-    if (!authInitialized || storefrontPage !== 'cars') {
-      autoPromptedCarsRef.current = false;
-      return;
-    }
-    if (!customerUser && !authModalOpen && !autoPromptedCarsRef.current) {
-      autoPromptedCarsRef.current = true;
-      pendingPostAuthActionRef.current = () => {
-        setAutoSearchSignal((s) => s + 1);
-      };
-      openAuthModal('Sign in to search and view available cars.');
-    }
-  }, [authInitialized, storefrontPage, customerUser, authModalOpen, openAuthModal]);
-
   function scrollToBooking(vehicleId?: string, note?: string) {
-    requireAuthForCars({
-      beforeNavigate: () => {
-        if (vehicleId) setSelectedVehicleId(vehicleId);
-        if (note !== undefined) setPrefilledNote(note);
-      },
-      autoSearchAfterAuth: Boolean(vehicleId || note),
-    });
+    if (vehicleId) setSelectedVehicleId(vehicleId);
+    if (note !== undefined) setPrefilledNote(note);
+    navigate('/cars');
+    setAutoSearchSignal((s) => s + 1);
   }
 
   function handleCheckAvailabilityFromTariff(vehicle: VehicleRecord) {
     const isSevenSeater =
       vehicle.seatingCapacity >= 7 || vehicle.category.includes('7-Seater');
-    requireAuthForCars({
-      beforeNavigate: () => {
-        setSearchCriteria((prev) => ({
-          ...prev,
-          seater: isSevenSeater ? '7' : '5',
-        }));
-        setSelectedVehicleId(vehicle.id);
-      },
-      autoSearchAfterAuth: true,
-    });
+    setSearchCriteria((prev) => ({
+      ...prev,
+      seater: isSevenSeater ? '7' : '5',
+    }));
+    setSelectedVehicleId(vehicle.id);
+    navigate('/cars');
+    setAutoSearchSignal((s) => s + 1);
   }
 
   if (isAdminRoute(routePath, routeHash)) {
@@ -532,10 +504,6 @@ export default function App() {
   function handleInternalLinkClick(e: React.MouseEvent<HTMLAnchorElement>, path: string) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    if (path === '/cars' || path === '/fleet') {
-      requireAuthForCars();
-      return;
-    }
     navigate(path);
   }
 
@@ -722,7 +690,7 @@ export default function App() {
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               type="button"
-              onClick={() => requireAuthForCars()}
+              onClick={() => navigate('/cars')}
               className="btn-amber-pill hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap shrink-0 cursor-pointer"
             >
               Book Now
@@ -855,7 +823,7 @@ export default function App() {
                 )}
                 <button
                   type="button"
-                  onClick={() => requireAuthForCars()}
+                  onClick={() => navigate('/cars')}
                   className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
                 >
                   Book Now
@@ -877,22 +845,25 @@ export default function App() {
             prefilledNote={prefilledNote}
             currentUser={customerUser}
             onOpenAuthModal={openAuthModal}
+            onRequestAuthForBooking={requestAuthForBooking}
             onSignOut={handleCustomerSignOut}
             autoSearchSignal={autoSearchSignal}
+            postAuthBookingSignal={postAuthBookingSignal}
             isStandalonePage
           />
         ) : storefrontPage === 'rates' ? (
           <RatesTermsSection
             vehicles={vehicles}
             onCheckAvailability={handleCheckAvailabilityFromTariff}
-            onBookNow={() => requireAuthForCars()}
+            onBookNow={() => navigate('/cars')}
             isStandalonePage
           />
         ) : (
           <>
             {/* Cinematic Moving Night-Drive Hero Stage */}
             <HeroShowcase
-              onScrollToSearch={() => requireAuthForCars()}
+              vehicles={vehicles}
+              onScrollToSearch={() => navigate('/cars')}
               onNavigateToRates={() => navigate('/rates')}
             />
 
@@ -1266,7 +1237,7 @@ export default function App() {
               <div className="mt-5">
                 <button
                   type="button"
-                  onClick={() => requireAuthForCars()}
+                  onClick={() => navigate('/cars')}
                   className="btn-amber-pill inline-flex items-center justify-center px-5 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Book Now
@@ -1418,7 +1389,7 @@ export default function App() {
         </motion.div>
       </footer>
 
-      <FloatingAiAssistant onGoToBooking={() => requireAuthForCars()} />
+      <FloatingAiAssistant onGoToBooking={() => navigate('/cars')} />
       <PolicyModal
         activePolicy={activePolicy}
         onClose={() => setActivePolicy(null)}
@@ -1440,6 +1411,7 @@ export default function App() {
           setAuthModalOpen(false);
           setAuthModalReason(null);
           pendingPostAuthActionRef.current = null;
+          pendingBookingVehicleIdRef.current = null;
         }}
       />
       </div>

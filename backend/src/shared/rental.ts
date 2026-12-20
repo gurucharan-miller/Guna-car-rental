@@ -10,6 +10,14 @@ import type {
 export const ENQUIRY_PHONE_REGEX = /^[0-9+\-\s]{10,18}$/;
 export const ENQUIRY_REF_REGEX = /^GUNA-[A-Z0-9]+$/;
 
+export const HALF_DAY_HOURS = 12;
+export const HALF_DAY_INCLUDED_KM = 100;
+export const HALF_DAY_RATE_MULTIPLIER = 0.6;
+
+export function calculateHalfDayRate(fullDayRate: number): number {
+  return Math.round(fullDayRate * HALF_DAY_RATE_MULTIPLIER);
+}
+
 export const RENT_PACKAGE_META: Record<
   RentPackage,
   {
@@ -19,11 +27,11 @@ export const RENT_PACKAGE_META: Record<
     minHours: number;
   }
 > = {
-  hourly: {
-    label: 'Hourly',
-    shortDesc: 'Flexible short trips · min 4 hrs',
-    defaultHours: 6,
-    minHours: 4,
+  half_day: {
+    label: 'Half Day',
+    shortDesc: '12 hours · 100 kms included',
+    defaultHours: HALF_DAY_HOURS,
+    minHours: HALF_DAY_HOURS,
   },
   daily: {
     label: 'Daily',
@@ -144,11 +152,11 @@ export function calculateRentalEstimate(
     totalHours: RENT_PACKAGE_META[rentPackage].defaultHours,
     billableDays: Math.max(1, Math.round(RENT_PACKAGE_META[rentPackage].defaultHours / 24)),
     extraHours: 0,
-    includedKm: kmPerDay,
+    includedKm: rentPackage === 'half_day' ? HALF_DAY_INCLUDED_KM : kmPerDay,
     dailyRate,
     extraHourFee: 0,
     excessKmRate,
-    estimatedTotal: dailyRate,
+    estimatedTotal: rentPackage === 'half_day' ? calculateHalfDayRate(dailyRate) : dailyRate,
   });
 
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
@@ -165,29 +173,26 @@ export function calculateRentalEstimate(
     return invalidResult('For rentals longer than 90 days, please call Vijay directly.');
   }
 
-  if (rentPackage === 'hourly') {
-    if (diffHours < 4) {
-      return invalidResult('Minimum Hourly package duration is 4 hours.');
+  if (rentPackage === 'half_day') {
+    if (diffHours > HALF_DAY_HOURS) {
+      return invalidResult(
+        'Half Day package is up to 12 hours (100 km included). Switch to Daily for longer trips.',
+      );
     }
-    const fullDays = Math.floor(diffHours / 24);
-    const remHours = diffHours % 24;
-    const proratedRem =
-      remHours > 0 ? Math.min(dailyRate, Math.ceil(((dailyRate / 24) * remHours) / 50) * 50) : 0;
-    const total = fullDays * dailyRate + proratedRem;
-    const includedKm = fullDays * kmPerDay + Math.min(kmPerDay, Math.round((kmPerDay / 24) * remHours));
+    const halfDayRate = calculateHalfDayRate(dailyRate);
     return {
       valid: true,
       rentPackage,
-      packageSummary: `${diffHours} hr Hourly Package`,
+      packageSummary: `Half Day (${HALF_DAY_HOURS} hrs • ${HALF_DAY_INCLUDED_KM} km)`,
       savingsAmount: 0,
-      totalHours: diffHours,
-      billableDays: fullDays,
-      extraHours: remHours,
-      includedKm,
+      totalHours: HALF_DAY_HOURS,
+      billableDays: 0,
+      extraHours: HALF_DAY_HOURS,
+      includedKm: HALF_DAY_INCLUDED_KM,
       dailyRate,
       extraHourFee: 0,
       excessKmRate,
-      estimatedTotal: total,
+      estimatedTotal: halfDayRate,
     };
   }
 
@@ -237,7 +242,9 @@ export function calculateRentalEstimate(
 
   // Daily package (24 hours · 300 kms included per 24 hours)
   if (diffHours < 24) {
-    return invalidResult('Daily package minimum is 24 hours. Switch to Hourly for shorter trips.');
+    return invalidResult(
+      'Daily package minimum is 24 hours. Switch to Half Day for shorter trips (12 hrs · 100 km).',
+    );
   }
 
   const billableDays = Math.ceil(diffHours / 24);
@@ -286,43 +293,6 @@ export function isSafePhotoUrl(url: string): boolean {
 
 export function sanitizeText(value: string, maxLength: number): string {
   return value.trim().slice(0, maxLength);
-}
-
-/**
- * Standard Razorpay India gateway fee (2% MDR + 18% GST on fee = 2.36%).
- * Grossed up so that after Razorpay deducts its fee on the gross total,
- * 100% of the base rental fare settles into the manager's bank account.
- */
-export const DEFAULT_RAZORPAY_FEE_PERCENT = 2.36;
-
-export function calculatePaymentBreakdown(
-  rentAmount: number,
-  feePercent: number = DEFAULT_RAZORPAY_FEE_PERCENT,
-): {
-  rentAmount: number;
-  platformFeePercent: number;
-  platformFeeAmount: number;
-  totalPayable: number;
-} {
-  const safeRent = Math.max(0, Math.round(rentAmount));
-  const safePercent = Math.max(0, Math.min(10, Number(feePercent) || DEFAULT_RAZORPAY_FEE_PERCENT));
-  if (safeRent === 0 || safePercent === 0) {
-    return {
-      rentAmount: safeRent,
-      platformFeePercent: safePercent,
-      platformFeeAmount: 0,
-      totalPayable: safeRent,
-    };
-  }
-  const rate = safePercent / 100;
-  const totalPayable = Math.ceil(safeRent / (1 - rate));
-  const platformFeeAmount = Math.max(1, totalPayable - safeRent);
-  return {
-    rentAmount: safeRent,
-    platformFeePercent: safePercent,
-    platformFeeAmount,
-    totalPayable,
-  };
 }
 
 export function formatFriendlyDateTime(dateTimeStr?: string): string {

@@ -228,9 +228,7 @@ export interface BookingConfirmationEmailPayload {
   dropoffDateTime: string;
   includedKm: number;
   rentAmount: number;
-  platformFeeAmount?: number;
   totalPaidAmount?: number;
-  razorpayPaymentId?: string;
 }
 
 const OFFICIAL_GUNA_EMAIL = 'gunaselfdrive@gmail.com';
@@ -319,21 +317,17 @@ export async function sendBookingConfirmationEmail(
   const formattedDropoff = escapeHtml(formatReadableDateTime(booking.dropoffDateTime));
   const safeKm = booking.includedKm.toLocaleString('en-IN');
   const formattedRent = escapeHtml(formatInrAmount(booking.rentAmount));
-  const formattedFee = escapeHtml(formatInrAmount(booking.platformFeeAmount ?? 0));
   const formattedTotalPaid = escapeHtml(
     formatInrAmount(booking.totalPaidAmount ?? booking.rentAmount),
   );
-  const safePaymentId = booking.razorpayPaymentId
-    ? escapeHtml(booking.razorpayPaymentId)
-    : '';
 
   const subject = isPaid
     ? `Booking Confirmed (${booking.referenceCode}) · ${booking.vehicleLabel} — GUNA Rent A Car`
-    : `Booking Enquiry Received (${booking.referenceCode}) · ${booking.vehicleLabel} — GUNA Rent A Car`;
+    : `Booking Confirmed — Pay at Pickup (${booking.referenceCode}) · ${booking.vehicleLabel} — GUNA Rent A Car`;
 
   const statusBadgeBg = isPaid ? '#065f46' : '#92400e';
   const statusBadgeBorder = isPaid ? '#10b981' : '#f59e0b';
-  const statusBadgeLabel = isPaid ? 'PAYMENT STATUS: PAID' : 'PAYMENT STATUS: PENDING';
+  const statusBadgeLabel = isPaid ? 'PAYMENT STATUS: PAID' : 'PAY AT PICKUP · ZERO ONLINE FEE';
 
   const paymentRowsHtml = isPaid
     ? `
@@ -342,27 +336,18 @@ export async function sendBookingConfirmationEmail(
         <td style="padding:8px 0;color:#faf7f2;font-size:13px;font-weight:700;text-align:right;border-bottom:1px solid #2b2520;">${formattedRent}</td>
       </tr>
       <tr>
-        <td style="padding:8px 0;color:#cbd5e1;font-size:13px;border-bottom:1px solid #2b2520;">Online Payment &amp; Gateway Fee (2.36%)</td>
-        <td style="padding:8px 0;color:#faf7f2;font-size:13px;text-align:right;border-bottom:1px solid #2b2520;">${formattedFee}</td>
-      </tr>
-      <tr>
-        <td style="padding:10px 0 4px;color:#ffb86c;font-size:14px;font-weight:700;">Total Paid Online</td>
+        <td style="padding:10px 0 4px;color:#ffb86c;font-size:14px;font-weight:700;">Total Paid</td>
         <td style="padding:10px 0 4px;color:#34d399;font-size:16px;font-weight:700;text-align:right;">${formattedTotalPaid}</td>
       </tr>
-      ${
-        safePaymentId
-          ? `<tr><td colspan="2" style="padding-top:4px;color:#94a3b8;font-size:11px;font-family:monospace;">Razorpay Payment ID: ${safePaymentId}</td></tr>`
-          : ''
-      }
     `
     : `
       <tr>
-        <td style="padding:8px 0;color:#cbd5e1;font-size:13px;border-bottom:1px solid #2b2520;">Estimated Rental Fare</td>
+        <td style="padding:8px 0;color:#cbd5e1;font-size:13px;border-bottom:1px solid #2b2520;">Base Rental Fare</td>
         <td style="padding:8px 0;color:#ffb86c;font-size:15px;font-weight:700;text-align:right;border-bottom:1px solid #2b2520;">${formattedRent}</td>
       </tr>
       <tr>
-        <td style="padding:8px 0 2px;color:#cbd5e1;font-size:13px;">Balance Payable</td>
-        <td style="padding:8px 0 2px;color:#faf7f2;font-size:13px;font-weight:700;text-align:right;">${formattedRent} (due on confirmation / pickup)</td>
+        <td style="padding:8px 0 2px;color:#cbd5e1;font-size:13px;">Balance Payable at Pickup</td>
+        <td style="padding:8px 0 2px;color:#faf7f2;font-size:13px;font-weight:700;text-align:right;">${formattedRent} (Cash, UPI, or Card)</td>
       </tr>
     `;
 
@@ -374,7 +359,7 @@ export async function sendBookingConfirmationEmail(
             GUNA Rent A Car · Tiruchirappalli
           </p>
           <h1 style="margin:6px 0 0;font-size:21px;line-height:1.3;color:#ffffff;">
-            ${isPaid ? 'Booking Confirmed &amp; Payment Verified' : 'Booking Enquiry Received'}
+            ${isPaid ? 'Booking Confirmed' : 'Booking Confirmed — Pay at Pickup'}
           </h1>
         </div>
 
@@ -457,8 +442,9 @@ export async function sendBookingConfirmationEmail(
   `;
 
   const text = [
-    `GUNA RENT A CAR — ${isPaid ? 'BOOKING CONFIRMED' : 'BOOKING ENQUIRY RECEIVED'}`,
+    `GUNA RENT A CAR — ${isPaid ? 'BOOKING CONFIRMED' : 'BOOKING CONFIRMED (PAY AT PICKUP)'}`,
     `Reference Code: ${booking.referenceCode}`,
+    `Payment Method: ${isPaid ? 'Paid' : 'Pay at Pickup (Cash, UPI, or Card)'}`,
     `Payment Status: ${booking.paymentStatus}`,
     `Customer: ${booking.customerName} (${booking.customerPhone})`,
     `Vehicle: ${booking.vehicleLabel}${booking.packageSummary ? ` (${booking.packageSummary})` : ''}`,
@@ -467,8 +453,8 @@ export async function sendBookingConfirmationEmail(
     `Location: ${booking.pickupLocation}`,
     `Included Kms: ${booking.includedKm} kms (FASTag settled at return)`,
     isPaid
-      ? `Total Paid Online: ${formatInrAmount(booking.totalPaidAmount ?? booking.rentAmount)} (Rent ${formatInrAmount(booking.rentAmount)} + Fee ${formatInrAmount(booking.platformFeeAmount ?? 0)})${booking.razorpayPaymentId ? ` | Payment ID: ${booking.razorpayPaymentId}` : ''}`
-      : `Estimated Rental Fare: ${formatInrAmount(booking.rentAmount)} (Balance payable on confirmation / pickup)`,
+      ? `Total Paid: ${formatInrAmount(booking.totalPaidAmount ?? booking.rentAmount)}`
+      : `Rental Fare: ${formatInrAmount(booking.rentAmount)} (Pay at Pickup — zero online payment fee)`,
     `Offline Refundable Deposit: Rs. 10,000 refundable deposit OR Two-Wheeler with Original RC.`,
     '',
     'MANDATORY ORIGINAL DOCUMENTS (NO CHEQUE LEAF REQUIRED):',

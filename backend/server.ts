@@ -39,19 +39,6 @@ import {
   uploadCarPhotoToCloudinary,
 } from './src/cloudinary.ts';
 import {
-  buildRazorpayBookingDocId,
-  computeAuthoritativeFeeBreakdown,
-  consumePendingOrder,
-  createRazorpayGatewayOrder,
-  fetchRazorpayPaymentDetails,
-  getRazorpayPublicConfig,
-  getRazorpayWebhookSecret,
-  peekPendingOrder,
-  savePendingOrder,
-  verifyRazorpayPaymentSignature,
-  verifyRazorpayWebhookSignature,
-} from './src/razorpay.ts';
-import {
   checkAiChatRateLimit,
   runCarAvailabilityAssistant,
   type AiChatTurn,
@@ -222,7 +209,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
     status: 'ok',
     service: 'guna-backend',
     storage: isCloudinaryConfigured() ? 'cloudinary' : 'local',
-    payments: getRazorpayPublicConfig().mode,
+    payments: 'pay_at_pickup',
   });
 });
 
@@ -533,224 +520,6 @@ app.post(
     } catch {
       res.status(500).json({ error: 'Unable to save car photo on the server. Please try again.' });
     }
-  },
-);
-
-// Razorpay Webhook Backup (MUST stay before global express.json so raw body bytes are preserved for HMAC verification)
-app.post(
-  '/api/payments/webhook',
-  express.raw({ type: 'application/json', limit: '256kb' }),
-  async (req: Request, res: Response) => {
-    if (!getRazorpayWebhookSecret()) {
-      res.status(503).json({ error: 'RAZORPAY_WEBHOOK_SECRET is not configured on the server.' });
-      return;
-    }
-
-    const signatureHeader = String(req.headers['x-razorpay-signature'] || '').trim();
-    if (!Buffer.isBuffer(req.body) || !verifyRazorpayWebhookSignature(req.body, signatureHeader)) {
-      res.status(400).json({ error: 'Invalid Razorpay webhook signature.' });
-      return;
-    }
-
-    let eventBody: {
-      event?: string;
-      payload?: {
-        payment?: {
-          entity?: {
-            id?: string;
-            order_id?: string;
-            amount?: number;
-            status?: string;
-            email?: string;
-            contact?: string;
-            notes?: Record<string, unknown>;
-          };
-        };
-        order?: {
-          entity?: {
-            id?: string;
-            amount?: number;
-            receipt?: string;
-            notes?: Record<string, unknown>;
-          };
-        };
-      };
-    };
-
-    try {
-      eventBody = JSON.parse(req.body.toString('utf8'));
-    } catch {
-      res.status(400).json({ error: 'Malformed webhook JSON payload.' });
-      return;
-    }
-
-    const eventType = String(eventBody.event || '');
-    if (eventType !== 'payment.captured' && eventType !== 'order.paid') {
-      res.json({ received: true, ignored: true, event: eventType });
-      return;
-    }
-
-    const paymentEntity = eventBody.payload?.payment?.entity;
-    const orderEntity = eventBody.payload?.order?.entity;
-    const orderId = sanitizeText(String(paymentEntity?.order_id || orderEntity?.id || ''), 60);
-    const paymentId = sanitizeText(String(paymentEntity?.id || ''), 60);
-
-    if (
-      !/^order_[A-Za-z0-9]{8,40}$/.test(orderId) ||
-      !/^pay_[A-Za-z0-9]{8,40}$/.test(paymentId)
-    ) {
-      res.json({ received: true, ignored: true, reason: 'Missing order_id or payment_id' });
-      return;
-    }
-
-    const pending = consumePendingOrder(orderId);
-    const docId = pending?.docId || buildRazorpayBookingDocId(orderId);
-    const mergedNotes: Record<string, unknown> = {
-      ...(orderEntity?.notes || {}),
-      ...(paymentEntity?.notes || {}),
-    };
-
-    const rawRef = sanitizeText(
-      String(pending?.referenceCode || mergedNotes.referenceCode || orderEntity?.receipt || ''),
-      24,
-    ).toUpperCase();
-    const referenceCode = ENQUIRY_REF_REGEX.test(rawRef) ? rawRef : generateReferenceCode();
-
-    const totalPaidFromGateway = Math.max(
-      1,
-      Math.round(Number(paymentEntity?.amount || orderEntity?.amount || 0) / 100),
-    );
-    const notesRent = Math.round(Number(mergedNotes.rentAmount) || 0);
-    const notesFee = Math.round(Number(mergedNotes.platformFeeAmount) || 0);
-
-    let rentAmount: number;
-    let platformFeeAmount: number;
-    let totalPaidAmount: number;
-
-    if (pending) {
-      rentAmount = pending.rentAmount;
-      platformFeeAmount = pending.platformFeeAmount;
-      totalPaidAmount = pending.totalPayable;
-    } else if (notesRent > 0 && notesFee >= 0 && notesRent + notesFee === totalPaidFromGateway) {
-      rentAmount = notesRent;
-      platformFeeAmount = notesFee;
-      totalPaidAmount = totalPaidFromGateway;
-    } else {
-      rentAmount = totalPaidFromGateway;
-      platformFeeAmount = 0;
-      totalPaidAmount = totalPaidFromGateway;
-    }
-
-    const rawPhone = sanitizeText(
-      String(pending?.customerPhone || mergedNotes.customerPhone || paymentEntity?.contact || '9597683160'),
-      18,
-    );
-    const customerPhone = ENQUIRY_PHONE_REGEX.test(rawPhone) ? rawPhone : '9597683160';
-    const customerName = sanitizeText(
-      String(pending?.customerName || mergedNotes.customerName || 'Online Razorpay Customer'),
-      100,
-    );
-    const customerEmail = sanitizeText(
-      String(pending?.customerEmail || mergedNotes.customerEmail || paymentEntity?.email || ''),
-      120,
-    );
-    const pickupLocation = sanitizeText(
-      String(
-        pending?.pickupLocation ||
-          mergedNotes.pickupLocation ||
-          'Tiruchirappalli — No. 305, Keelavayalur, Somarasampettai (620102)',
-      ),
-      140,
-    );
-    const nowIso = new Date().toISOString().slice(0, 16);
-    const nextDayIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
-    const pickupDateTime = sanitizeText(
-      String(pending?.pickupDateTime || mergedNotes.pickupDateTime || nowIso),
-      40,
-    );
-    const dropoffDateTime = sanitizeText(
-      String(pending?.dropoffDateTime || mergedNotes.dropoffDateTime || nextDayIso),
-      40,
-    );
-    const vehiclePreference = sanitizeText(
-      String(pending?.vehicleLabel || mergedNotes.vehicle || 'GUNA Self Drive Vehicle'),
-      100,
-    );
-    const estimatedHours = Math.max(
-      24,
-      Math.min(2160, Math.round(Number(pending?.estimatedHours || mergedNotes.estimatedHours) || 24)),
-    );
-    const includedKm = Math.max(
-      300,
-      Math.min(100000, Math.round(Number(pending?.includedKm || mergedNotes.includedKm) || 300)),
-    );
-    const notesText = sanitizeText(
-      pending?.notes ||
-        `Confirmed via Razorpay webhook (${eventType}) | Package: ${String(mergedNotes.packageSummary || 'Online Booking')}`,
-      500,
-    );
-
-    const saveResult = await createEnquiryInFirestore(firebaseConfig, {
-      docId,
-      referenceCode,
-      customerName: customerName.length >= 2 ? customerName : 'Online Customer',
-      customerPhone,
-      customerEmail,
-      pickupLocation: pickupLocation.length >= 2 ? pickupLocation : 'Tiruchirappalli Hub',
-      pickupDateTime: pickupDateTime.length >= 10 ? pickupDateTime : nowIso,
-      dropoffDateTime: dropoffDateTime.length >= 10 ? dropoffDateTime : nextDayIso,
-      vehicleId: pending?.vehicleId,
-      vehiclePreference: vehiclePreference.length >= 2 ? vehiclePreference : 'Self Drive Vehicle',
-      estimatedHours,
-      estimatedTotal: rentAmount,
-      includedKm,
-      notes: notesText,
-      status: 'confirmed',
-      source: 'web',
-      paymentStatus: 'paid',
-      rentAmount,
-      platformFeeAmount,
-      totalPaidAmount,
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-    });
-
-    if (!saveResult.ok) {
-      if (/ALREADY_EXISTS|409/i.test(saveResult.error || '')) {
-        res.json({ received: true, status: 'already_recorded', orderId, paymentId });
-        return;
-      }
-      res.status(500).json({ error: 'Unable to persist captured payment to Firestore.' });
-      return;
-    }
-
-    void sendBookingConfirmationEmail({
-      dedupeKey: `order:${orderId}`,
-      referenceCode,
-      paymentStatus: 'PAID',
-      customerName: customerName.length >= 2 ? customerName : 'Online Customer',
-      customerPhone,
-      customerEmail,
-      vehicleLabel: vehiclePreference.length >= 2 ? vehiclePreference : 'Self Drive Vehicle',
-      packageSummary: String(mergedNotes.packageSummary || pending?.packageSummary || ''),
-      pickupLocation: pickupLocation.length >= 2 ? pickupLocation : 'Tiruchirappalli Hub',
-      pickupDateTime: pickupDateTime.length >= 10 ? pickupDateTime : nowIso,
-      dropoffDateTime: dropoffDateTime.length >= 10 ? dropoffDateTime : nextDayIso,
-      includedKm,
-      rentAmount,
-      platformFeeAmount,
-      totalPaidAmount,
-      razorpayPaymentId: paymentId,
-    }).catch(() => {});
-
-    res.json({
-      received: true,
-      status: 'recorded',
-      event: eventType,
-      orderId,
-      paymentId,
-      referenceCode,
-    });
   },
 );
 
@@ -1223,8 +992,15 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
   const body = (req.body || {}) as Record<string, unknown>;
   const vehicleId = sanitizeText(String(body.vehicleId || ''), 128);
   const rawPackage = String(body.rentPackage || 'daily').toLowerCase();
+  if (rawPackage === 'hourly') {
+    res.status(400).json({
+      error:
+        'The Hourly package has been replaced by Half Day (12 hrs • 100 km). Please select Half Day and try again.',
+    });
+    return;
+  }
   const rentPackage: RentPackage =
-    rawPackage === 'hourly' || rawPackage === 'weekly' || rawPackage === 'monthly'
+    rawPackage === 'half_day' || rawPackage === 'weekly' || rawPackage === 'monthly'
       ? rawPackage
       : 'daily';
   const rawSeater = String(body.seater || 'all');
@@ -1283,11 +1059,10 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     return;
   }
 
-  const breakdown = computeAuthoritativeFeeBreakdown(estimate.estimatedTotal);
   const referenceCode = generateReferenceCode();
   const docId = generateSafeDocId('enq');
   const vehicleLabel = `${vehicle.make} ${vehicle.model}`;
-  const packageMetaNote = `Package: ${RENT_PACKAGE_META[rentPackage].label} (${estimate.packageSummary}, ${estimate.includedKm} km) | Seater: ${
+  const packageMetaNote = `Payment Method: Pay at Pickup | Package: ${RENT_PACKAGE_META[rentPackage].label} (${estimate.packageSummary}, ${estimate.includedKm} km) | Seater: ${
     seater === 'all' ? 'Any' : `${seater} Seater`
   }`;
   const combinedNotes = rawNotes ? `${packageMetaNote} | ${rawNotes}` : packageMetaNote;
@@ -1310,13 +1085,12 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     status: 'new',
     source: 'web',
     paymentStatus: 'unpaid',
-    rentAmount: breakdown.rentAmount,
-    platformFeeAmount: breakdown.platformFeeAmount,
+    rentAmount: estimate.estimatedTotal,
   });
 
   if (!saveResult.ok) {
     res.status(502).json({
-      error: 'Could not save your enquiry right now. Please try again or call 95976 83160 directly.',
+      error: 'Could not save your booking right now. Please try again or call 95976 83160 directly.',
     });
     return;
   }
@@ -1334,310 +1108,19 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     pickupDateTime,
     dropoffDateTime,
     includedKm: estimate.includedKm,
-    rentAmount: breakdown.rentAmount,
-    platformFeeAmount: breakdown.platformFeeAmount,
+    rentAmount: estimate.estimatedTotal,
   }).catch(() => {});
 
   res.status(201).json({
     referenceCode,
     vehicleLabel,
     packageSummary: estimate.packageSummary,
-    rentAmount: breakdown.rentAmount,
-    platformFeeAmount: breakdown.platformFeeAmount,
+    rentAmount: estimate.estimatedTotal,
     includedKm: estimate.includedKm,
+    paymentMethod: 'pay_at_pickup',
+    paymentStatus: 'unpaid',
   });
 });
-
-// --- Razorpay Booking Payments (Customer pays platform fee; 100% rent credits to manager) ---
-app.get('/api/payments/config', (_req: Request, res: Response) => {
-  res.json(getRazorpayPublicConfig());
-});
-
-app.post('/api/payments/create-order', async (req: Request, res: Response) => {
-  const config = getRazorpayPublicConfig();
-  if (!config.configured || !config.keyId) {
-    res.status(503).json({
-      error:
-        'Razorpay live/test keys are not configured yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Settings > Secrets, or submit a booking enquiry now.',
-    });
-    return;
-  }
-
-  const body = (req.body || {}) as Record<string, unknown>;
-  const vehicleId = sanitizeText(String(body.vehicleId || ''), 128);
-  const rawPackage = String(body.rentPackage || 'daily').toLowerCase();
-  const rentPackage: RentPackage =
-    rawPackage === 'hourly' || rawPackage === 'weekly' || rawPackage === 'monthly'
-      ? rawPackage
-      : 'daily';
-  const rawSeater = String(body.seater || 'all');
-  const seater: SeaterFilter = rawSeater === '5' || rawSeater === '7' ? rawSeater : 'all';
-  const pickupLocation = sanitizeText(String(body.pickupLocation || ''), 140);
-  const pickupDateTime = sanitizeText(String(body.pickupDateTime || ''), 40);
-  const dropoffDateTime = sanitizeText(String(body.dropoffDateTime || ''), 40);
-  const customerName = sanitizeText(String(body.customerName || ''), 100);
-  const customerPhone = sanitizeText(String(body.customerPhone || ''), 18);
-  const customerEmail = sanitizeText(String(body.customerEmail || ''), 120);
-  const rawNotes = sanitizeText(String(body.notes || ''), 300);
-
-  if (customerName.length < 2) {
-    res.status(400).json({ error: 'Please enter your full name before proceeding to payment.' });
-    return;
-  }
-  if (!ENQUIRY_PHONE_REGEX.test(customerPhone) || customerPhone.replace(/\D/g, '').length < 10) {
-    res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
-    return;
-  }
-  if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
-    res.status(400).json({ error: 'Please enter a valid email address for booking confirmation.' });
-    return;
-  }
-  if (pickupLocation.length < 2) {
-    res.status(400).json({ error: 'Please select a valid pickup location.' });
-    return;
-  }
-
-  const vehicles = await fetchPublishedVehiclesFromFirestore(firebaseConfig);
-  const vehicle = vehicles.find((v) => v.id === vehicleId);
-  if (!vehicle) {
-    res.status(404).json({ error: 'Selected vehicle is no longer available. Please search again.' });
-    return;
-  }
-
-  const availability = evaluateVehicleAvailability(vehicle, pickupDateTime);
-  if (!availability.canPayOnlineNow) {
-    res.status(409).json({
-      error: availability.detailText,
-    });
-    return;
-  }
-
-  const estimate = calculateRentalEstimate(pickupDateTime, dropoffDateTime, vehicle, rentPackage);
-  if (!estimate.valid) {
-    res.status(400).json({ error: estimate.errorMessage || 'Invalid pick-up or drop-off dates.' });
-    return;
-  }
-
-  const activeSlots = await fetchActiveBookingSlotsFromFirestore(firebaseConfig);
-  const dateAvail = evaluateDateRangeVehicleAvailability(
-    vehicle,
-    activeSlots,
-    pickupDateTime,
-    dropoffDateTime,
-  );
-  if (!dateAvail.isAvailableForDates || dateAvail.remainingUnits <= 0) {
-    res.status(409).json({
-      error:
-        dateAvail.dateConflictMessage ||
-        `${vehicle.make} ${vehicle.model} is already booked for your selected dates.`,
-    });
-    return;
-  }
-
-  const breakdown = computeAuthoritativeFeeBreakdown(estimate.estimatedTotal);
-  const referenceCode = generateReferenceCode();
-  const vehicleLabel = `${vehicle.make} ${vehicle.model}`;
-  const packageMetaNote = `Package: ${RENT_PACKAGE_META[rentPackage].label} (${estimate.packageSummary}, ${estimate.includedKm} km) | Seater: ${
-    seater === 'all' ? 'Any' : `${seater} Seater`
-  }`;
-  const combinedNotes = rawNotes ? `${packageMetaNote} | ${rawNotes}` : packageMetaNote;
-
-  try {
-    const rzpOrder = await createRazorpayGatewayOrder({
-      amountInRupees: breakdown.totalPayable,
-      receipt: referenceCode,
-      notes: {
-        referenceCode,
-        vehicle: vehicleLabel.slice(0, 100),
-        rentAmount: String(breakdown.rentAmount),
-        platformFeeAmount: String(breakdown.platformFeeAmount),
-        customerName: customerName.slice(0, 100),
-        customerPhone,
-        customerEmail: customerEmail.slice(0, 120),
-        pickupLocation: pickupLocation.slice(0, 140),
-        pickupDateTime,
-        dropoffDateTime,
-        estimatedHours: String(Math.max(24, estimate.totalHours)),
-        includedKm: String(Math.max(300, estimate.includedKm)),
-        packageSummary: estimate.packageSummary.slice(0, 120),
-      },
-    });
-
-    const docId = buildRazorpayBookingDocId(rzpOrder.id);
-
-    savePendingOrder({
-      orderId: rzpOrder.id,
-      referenceCode,
-      docId,
-      vehicleId: vehicle.id,
-      vehicleLabel,
-      rentPackage,
-      packageSummary: estimate.packageSummary,
-      seater,
-      pickupLocation,
-      pickupDateTime,
-      dropoffDateTime,
-      customerName,
-      customerPhone,
-      customerEmail,
-      notes: sanitizeText(combinedNotes, 500),
-      estimatedHours: Math.max(24, estimate.totalHours),
-      includedKm: Math.max(300, estimate.includedKm),
-      rentAmount: breakdown.rentAmount,
-      platformFeeAmount: breakdown.platformFeeAmount,
-      totalPayable: breakdown.totalPayable,
-      createdAtMs: Date.now(),
-    });
-
-    res.status(201).json({
-      keyId: config.keyId,
-      mode: config.mode,
-      orderId: rzpOrder.id,
-      amountPaise: rzpOrder.amount,
-      currency: rzpOrder.currency,
-      referenceCode,
-      vehicleLabel,
-      packageSummary: estimate.packageSummary,
-      includedKm: estimate.includedKm,
-      breakdown,
-    });
-  } catch (err) {
-    res.status(502).json({
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Unable to connect to Razorpay right now. Please try again.',
-    });
-  }
-});
-
-app.post('/api/payments/verify', async (req: Request, res: Response) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = (req.body || {}) as {
-    razorpay_order_id?: string;
-    razorpay_payment_id?: string;
-    razorpay_signature?: string;
-  };
-
-  if (
-    typeof razorpay_order_id !== 'string' ||
-    typeof razorpay_payment_id !== 'string' ||
-    typeof razorpay_signature !== 'string'
-  ) {
-    res.status(400).json({ error: 'Incomplete payment verification payload.' });
-    return;
-  }
-
-  const pending = peekPendingOrder(razorpay_order_id);
-  if (!pending) {
-    res.status(400).json({ error: 'Payment session expired or already processed.' });
-    return;
-  }
-
-  const validSig = verifyRazorpayPaymentSignature(
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
-  );
-  if (!validSig) {
-    res.status(400).json({ error: 'Razorpay payment signature verification failed.' });
-    return;
-  }
-
-  const order = consumePendingOrder(razorpay_order_id)!;
-  const saveResult = await createEnquiryInFirestore(firebaseConfig, {
-    docId: order.docId,
-    referenceCode: order.referenceCode,
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    customerEmail: order.customerEmail,
-    pickupLocation: order.pickupLocation,
-    pickupDateTime: order.pickupDateTime,
-    dropoffDateTime: order.dropoffDateTime,
-    vehicleId: order.vehicleId,
-    vehiclePreference: order.vehicleLabel,
-    estimatedHours: order.estimatedHours,
-    estimatedTotal: order.rentAmount,
-    includedKm: order.includedKm,
-    notes: order.notes,
-    status: 'confirmed',
-    source: 'web',
-    paymentStatus: 'paid',
-    rentAmount: order.rentAmount,
-    platformFeeAmount: order.platformFeeAmount,
-    totalPaidAmount: order.totalPayable,
-    razorpayOrderId: razorpay_order_id,
-    razorpayPaymentId: razorpay_payment_id,
-  });
-
-  if (!saveResult.ok && !/ALREADY_EXISTS|409/i.test(saveResult.error || '')) {
-    res.status(500).json({
-      error: `Payment ${razorpay_payment_id} was received, but saving the booking record failed. Please share Payment ID ${razorpay_payment_id} with Vijay at 95976 83160.`,
-      paymentId: razorpay_payment_id,
-      referenceCode: order.referenceCode,
-    });
-    return;
-  }
-
-  void sendBookingConfirmationEmail({
-    dedupeKey: `order:${razorpay_order_id}`,
-    referenceCode: order.referenceCode,
-    paymentStatus: 'PAID',
-    customerName: order.customerName,
-    customerPhone: order.customerPhone,
-    customerEmail: order.customerEmail,
-    vehicleLabel: order.vehicleLabel,
-    packageSummary: order.packageSummary,
-    pickupLocation: order.pickupLocation,
-    pickupDateTime: order.pickupDateTime,
-    dropoffDateTime: order.dropoffDateTime,
-    includedKm: order.includedKm,
-    rentAmount: order.rentAmount,
-    platformFeeAmount: order.platformFeeAmount,
-    totalPaidAmount: order.totalPayable,
-    razorpayPaymentId: razorpay_payment_id,
-  }).catch(() => {});
-
-  res.json({
-    verified: true,
-    referenceCode: order.referenceCode,
-    vehicleLabel: order.vehicleLabel,
-    packageSummary: order.packageSummary,
-    includedKm: order.includedKm,
-    rentAmount: order.rentAmount,
-    platformFeeAmount: order.platformFeeAmount,
-    totalPaidAmount: order.totalPayable,
-    razorpayOrderId: razorpay_order_id,
-    razorpayPaymentId: razorpay_payment_id,
-  });
-});
-
-// Admin-only direct Razorpay settlement check
-app.post(
-  '/api/admin/verify-razorpay-payment',
-  requireFirebaseAuth,
-  async (req: AuthedRequest, res: Response) => {
-    const allowed = await isAuthorizedAdmin(req.authUser!, req.authIdToken || '');
-    if (!allowed) {
-      res.status(403).json({ error: 'Authorized admin access required.' });
-      return;
-    }
-
-    const { paymentId } = (req.body || {}) as { paymentId?: string };
-    if (typeof paymentId !== 'string' || !paymentId.trim()) {
-      res.status(400).json({ error: 'Payment ID is required.' });
-      return;
-    }
-
-    try {
-      const details = await fetchRazorpayPaymentDetails(paymentId.trim());
-      res.json(details);
-    } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? err.message : 'Unable to verify payment with Razorpay.',
-      });
-    }
-  },
-);
 
 // --- Floating AI Car-Availability & Auto-Enquiry Bot ---
 const AI_SUPPORT_PHONES = '95976 83160 / 98424 07150';
@@ -1704,6 +1187,11 @@ async function handleAiChatRequest(req: Request, res: Response) {
 
 app.post('/api/chat', handleAiChatRequest);
 app.post('/api/ai/car-assistant', handleAiChatRequest);
+
+// Never fall through unmatched /api/* routes into Vite dev proxy or SPA HTML fallback
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
 
 async function startServer() {
   const apiOnly = process.env.API_ONLY === 'true';

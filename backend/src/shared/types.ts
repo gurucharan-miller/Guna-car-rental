@@ -86,16 +86,14 @@ export interface CustomerEnquiryRecord {
   adminNotes: string;
   source?: EnquirySource;
   paymentStatus?: PaymentStatus;
+  paymentMethod?: 'pay_at_pickup';
   rentAmount?: number;
-  platformFeeAmount?: number;
   totalPaidAmount?: number;
-  razorpayOrderId?: string;
-  razorpayPaymentId?: string;
   createdAt?: { seconds: number; nanoseconds: number } | null;
   updatedAt?: { seconds: number; nanoseconds: number } | null;
 }
 
-export type RentPackage = 'hourly' | 'daily' | 'weekly' | 'monthly';
+export type RentPackage = 'half_day' | 'daily' | 'weekly' | 'monthly';
 export type SeaterFilter = 'all' | '5' | '7';
 
 export interface CarSearchCriteria {
@@ -120,20 +118,6 @@ export interface RentalEstimate {
   extraHourFee: number;
   excessKmRate: number;
   estimatedTotal: number;
-}
-
-export interface PaymentBreakdown {
-  rentAmount: number;
-  platformFeePercent: number;
-  platformFeeAmount: number;
-  totalPayable: number;
-}
-
-export interface PaymentGatewayConfig {
-  configured: boolean;
-  keyId: string | null;
-  feePercent: number;
-  mode: 'test' | 'live' | 'unconfigured';
 }
 
 export interface DestinationRoute {

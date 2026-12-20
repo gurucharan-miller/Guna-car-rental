@@ -9,7 +9,7 @@ import {
 } from './shared/fleetPresets.ts';
 import type { RentPackage, VehicleRecord } from './shared/types.ts';
 import {
-  calculatePaymentBreakdown,
+  calculateHalfDayRate,
   calculateRentalEstimate,
   ENQUIRY_PHONE_REGEX,
   evaluateVehicleAvailability,
@@ -25,7 +25,6 @@ import {
   fetchPublishedVehiclesFromFirestore,
   type ServerFirebaseConfig,
 } from './firestoreRest.ts';
-import { getRazorpayCredentials } from './razorpay.ts';
 
 export interface AiChatTurn {
   role: 'user' | 'model';
@@ -37,8 +36,6 @@ export interface AiSavedEnquirySummary {
   vehicleLabel: string;
   packageSummary: string;
   estimatedTotal: number;
-  platformFeeAmount: number;
-  totalPayableOnline: number;
   includedKm: number;
   pickupDateTime: string;
   dropoffDateTime: string;
@@ -86,7 +83,7 @@ const createCarEnquiryTool: FunctionDeclaration = {
       },
       rentPackage: {
         type: Type.STRING,
-        description: 'One of: hourly, daily, weekly, monthly.',
+        description: 'One of: half_day, daily, weekly, monthly.',
       },
       pickupLocation: {
         type: Type.STRING,
@@ -109,7 +106,7 @@ const createCarEnquiryTool: FunctionDeclaration = {
   },
 };
 
-function buildFleetContextBlock(vehicles: VehicleRecord[], feePercent: number): string {
+function buildFleetContextBlock(vehicles: VehicleRecord[]): string {
   const lines = vehicles.map((v) => {
     const avail = evaluateVehicleAvailability(v);
     const statusText =
@@ -119,11 +116,10 @@ function buildFleetContextBlock(vehicles: VehicleRecord[], feePercent: number): 
           ? 'UNAVAILABLE TODAY'
           : `AVAILABLE AFTER ${formatFriendlyDateTime(v.availableAfterDateTime) || 'later today'} (ISO: ${v.availableAfterDateTime || 'unset'})`;
     const notePart = v.availabilityNote ? ` | Manager note: ${v.availabilityNote}` : '';
-    const breakdown = calculatePaymentBreakdown(v.ratePer24Hours, feePercent);
     const seatingLabel = v.seatingCapacity > 0 ? `${v.seatingCapacity}-Seater` : '5-Seater';
     const fuelLabel = v.fuelType || 'Pending Confirmation';
     const transmissionLabel = v.transmission || 'Pending Confirmation';
-    return `- ${v.make} ${v.model} (${v.category}, ${seatingLabel}, Fuel: ${fuelLabel}, Transmission: ${transmissionLabel}): ₹${v.ratePer24Hours}/24h (incl. ${v.includedKmPer24Hours || 300} km; extra km ₹${v.excessKmRate}/km; extra hour ₹${v.extraHourRate || 400}/hr; mileage ${v.mileageMinKmpl}–${v.mileageMaxKmpl} km/L) | Online total with ${feePercent}% payment gateway fee: ₹${breakdown.totalPayable} | Live Status: ${statusText}${notePart}`;
+    return `- ${v.make} ${v.model} (${v.category}, ${seatingLabel}, Fuel: ${fuelLabel}, Transmission: ${transmissionLabel}): ₹${v.ratePer24Hours}/24h (incl. ${v.includedKmPer24Hours || 300} km) | Half Day (12h / 100 km): ₹${calculateHalfDayRate(v.ratePer24Hours)} (extra km ₹${v.excessKmRate}/km; extra hour ₹${v.extraHourRate || 400}/hr; mileage ${v.mileageMinKmpl}–${v.mileageMaxKmpl} km/L) | Pay at Pickup (zero online fee) | Live Status: ${statusText}${notePart}`;
   });
   return lines.join('\n');
 }
@@ -249,8 +245,7 @@ export async function runCarAvailabilityAssistant(params: {
 
   const vehicles = await getCachedPublishedVehicles(params.firebaseConfig);
 
-  const { feePercent } = getRazorpayCredentials();
-  const fleetContext = buildFleetContextBlock(vehicles, feePercent);
+  const fleetContext = buildFleetContextBlock(vehicles);
   const presetTariffSummary = CONFIRMED_FLEET_PRESETS.map(
     (p) =>
       `- ${p.make} ${p.model} (${p.category}): ₹${p.ratePer24Hours}/24h, ${p.includedKmPer24Hours} km free, extra ₹${p.excessKmRate}/km, mileage ${p.mileageMinKmpl}–${p.mileageMaxKmpl} km/L, fuel: ${p.fuelType}, transmission: ${p.transmission}`,
@@ -279,9 +274,9 @@ ${fleetContext}
 CONFIRMED STANDARD RATE CARD REFERENCE:
 ${presetTariffSummary}
 
-PACKAGES & ONLINE PAYMENT:
-- Packages available: Hourly (min 4 hrs), Daily (24 hrs, 300 km free), Weekly (7+ days), Monthly (30+ days). Full trip payment is required before vehicle delivery; partial advance payments are not accepted.
-- Online Payment: Razorpay (UPI, Cards, NetBanking). A ${feePercent}% online payment gateway fee (incl. GST) applies so 100% of the rental charge credits directly to ${BUSINESS_INFO.brandName}.
+PACKAGES & PAYMENT:
+- Packages available: Half Day (12 hrs, 100 km free, 60% of 24h base rate), Daily (24 hrs, 300 km free), Weekly (7+ days), Monthly (30+ days).
+- Payment: Pay at Pickup — zero online payment or gateway fee. Customers confirm online and pay the full base rental fare at vehicle delivery (Cash, UPI, or Card).
 
 VEHICLE OFFERS & DISCOUNTS:
 ${offersSummary}
@@ -305,7 +300,7 @@ BEHAVIOR & LANGUAGE RULES:
 1. Reply clearly, politely, and accurately in concise sentences or clean bullet points. Respond in **English** or **Tanglish / Tamil** matching the customer's language naturally.
 2. Never invent car models, tariff prices, offers, or policies outside the verified facts above.
 3. Always report the exact LIVE availability status for any car requested (Available Now, Unavailable Today, or Available After [specific time]). If unavailable, proactively suggest similar available cars from the fleet.
-4. AUTOMATIC ENQUIRY CAPTURE: Whenever the customer wants to book or hold a car, politely collect any missing details: Full Name, 10-digit Mobile Number, preferred Car/Seater, Rent Package (Hourly/Daily/Weekly/Monthly), and Pickup/Drop dates. As soon as you have their Name, valid 10-digit Mobile Number, and Car/Package preference, immediately call \`createCarEnquiry\` to save their enquiry automatically.
+4. AUTOMATIC ENQUIRY CAPTURE: Whenever the customer wants to book or hold a car, politely collect any missing details: Full Name, 10-digit Mobile Number, preferred Car/Seater, Rent Package (Half Day/Daily/Weekly/Monthly), and Pickup/Drop dates. As soon as you have their Name, valid 10-digit Mobile Number, and Car/Package preference, immediately call \`createCarEnquiry\` to save their enquiry automatically.
 5. Never fabricate reference codes — only share the exact \`referenceCode\` returned by \`createCarEnquiry\`. If direct help is needed, provide ${BUSINESS_INFO.phones.join(' or ')}.`;
 
   const contents: Content[] = params.messages.slice(-12).map((m) => ({
@@ -340,7 +335,7 @@ BEHAVIOR & LANGUAGE RULES:
   const customerEmail = sanitizeText(String(args.customerEmail || ''), 120);
   const rawPackage = String(args.rentPackage || 'daily').toLowerCase();
   const rentPackage: RentPackage =
-    rawPackage === 'hourly' || rawPackage === 'weekly' || rawPackage === 'monthly'
+    rawPackage === 'half_day' || rawPackage === 'weekly' || rawPackage === 'monthly'
       ? rawPackage
       : 'daily';
   const pickupLocation = sanitizeText(
@@ -388,9 +383,8 @@ BEHAVIOR & LANGUAGE RULES:
     const referenceCode = generateReferenceCode();
     const docId = generateSafeDocId('enq-ai');
     const vehicleLabel = `${vehicle.make} ${vehicle.model}`;
-    const feeBreakdown = calculatePaymentBreakdown(estimate.estimatedTotal, feePercent);
     const combinedNotes = [
-      `AI Bot Enquiry | Package: ${RENT_PACKAGE_META[rentPackage].label} (${estimate.packageSummary}, ${estimate.includedKm} km)`,
+      `AI Bot Enquiry | Payment Method: Pay at Pickup | Package: ${RENT_PACKAGE_META[rentPackage].label} (${estimate.packageSummary}, ${estimate.includedKm} km)`,
       tripNotes,
     ]
       .filter(Boolean)
@@ -413,8 +407,7 @@ BEHAVIOR & LANGUAGE RULES:
       status: 'new',
       source: 'ai-bot',
       paymentStatus: 'unpaid',
-      rentAmount: feeBreakdown.rentAmount,
-      platformFeeAmount: feeBreakdown.platformFeeAmount,
+      rentAmount: estimate.estimatedTotal,
     });
 
     if (writeRes.ok) {
@@ -423,8 +416,6 @@ BEHAVIOR & LANGUAGE RULES:
         vehicleLabel,
         packageSummary: estimate.packageSummary,
         estimatedTotal: estimate.estimatedTotal,
-        platformFeeAmount: feeBreakdown.platformFeeAmount,
-        totalPayableOnline: feeBreakdown.totalPayable,
         includedKm: estimate.includedKm,
         pickupDateTime,
         dropoffDateTime,
@@ -434,9 +425,8 @@ BEHAVIOR & LANGUAGE RULES:
         referenceCode,
         vehicleLabel,
         packageSummary: estimate.packageSummary,
-        rentAmount: feeBreakdown.rentAmount,
-        platformFeeAmount: feeBreakdown.platformFeeAmount,
-        totalPayableOnline: feeBreakdown.totalPayable,
+        rentAmount: estimate.estimatedTotal,
+        paymentMethod: 'pay_at_pickup',
         includedKm: estimate.includedKm,
         availability: evaluateVehicleAvailability(vehicle, pickupDateTime).badgeText,
       };

@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  CreditCard,
   ExternalLink,
   FileText,
   Images,
@@ -42,16 +41,13 @@ import {
 import { apiUrl } from '../lib/api';
 import type {
   CarSearchCriteria,
-  PaymentGatewayConfig,
   RentPackage,
   SeaterFilter,
   VehicleDateAvailability,
   VehicleRecord,
 } from '../types/rental';
 import {
-  calculatePaymentBreakdown,
   calculateRentalEstimate,
-  DEFAULT_RAZORPAY_FEE_PERCENT,
   ENQUIRY_PHONE_REGEX,
   evaluateVehicleAvailability,
   formatINR,
@@ -64,61 +60,6 @@ import {
 } from '../utils/rental';
 import { VehicleEditorialVisual } from './GunaBrandMark';
 import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
-
-interface RazorpayHandlerResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayCheckoutOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  prefill?: {
-    name?: string;
-    email?: string;
-    contact?: string;
-  };
-  notes?: Record<string, string>;
-  theme?: { color?: string };
-  modal?: { ondismiss?: () => void };
-  handler: (response: RazorpayHandlerResponse) => void;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayCheckoutOptions) => {
-      open: () => void;
-    };
-  }
-}
-
-function loadRazorpayCheckoutScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)));
-      existing.addEventListener('error', () => resolve(false));
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 function formatWhatsAppReceiptDateTime(dateTimeStr: string): string {
   const parsed = Date.parse(dateTimeStr);
@@ -143,19 +84,13 @@ function buildCustomerWhatsAppReceiptUrl(receipt: {
   referenceCode: string;
   customerName: string;
   vehicleLabel: string;
+  packageSummary?: string;
   rentAmount: number;
-  totalPaidAmount?: number;
-  razorpayPaymentId?: string;
-  paidOnline: boolean;
   pickupLocation: string;
   pickupDateTime: string;
   dropoffDateTime: string;
 }): string {
-  const paymentSummary = receipt.paidOnline
-    ? `${formatINR(receipt.totalPaidAmount ?? receipt.rentAmount)} · PAID${
-        receipt.razorpayPaymentId ? ` (Razorpay ID: ${receipt.razorpayPaymentId})` : ''
-      }`
-    : `${formatINR(receipt.rentAmount)} · PENDING`;
+  const paymentSummary = `${formatINR(receipt.rentAmount)} · PAY AT PICKUP (Cash / UPI / Card)`;
 
   const lines = [
     '*GUNA RENT A CAR — BOOKING RECEIPT*',
@@ -165,6 +100,7 @@ function buildCustomerWhatsAppReceiptUrl(receipt: {
     '',
     `*Booking Ref:* ${receipt.referenceCode}`,
     `*Vehicle:* ${receipt.vehicleLabel}`,
+    ...(receipt.packageSummary ? [`*Package:* ${receipt.packageSummary}`] : []),
     `*Pickup:* ${formatWhatsAppReceiptDateTime(receipt.pickupDateTime)}`,
     `*Return:* ${formatWhatsAppReceiptDateTime(receipt.dropoffDateTime)}`,
     `*Hub:* ${receipt.pickupLocation}`,
@@ -196,12 +132,14 @@ interface FleetSectionProps {
   prefilledNote: string;
   currentUser: FirebaseUser | null;
   onOpenAuthModal: (reason?: string) => void;
+  onRequestAuthForBooking?: (vehicleId: string, reason?: string) => void;
   onSignOut: () => Promise<void>;
   autoSearchSignal?: number;
+  postAuthBookingSignal?: number;
   isStandalonePage?: boolean;
 }
 
-const PACKAGE_OPTIONS: RentPackage[] = ['hourly', 'daily', 'weekly', 'monthly'];
+const PACKAGE_OPTIONS: RentPackage[] = ['half_day', 'daily', 'weekly', 'monthly'];
 
 const SEATER_OPTIONS: { id: SeaterFilter; label: string }[] = [
   { id: 'all', label: 'All Seaters' },
@@ -273,19 +211,33 @@ function FleetCardImage({ vehicle }: { vehicle: VehicleRecord }) {
         />
       )}
 
-      {/* Multi-Image Gallery Controls (only shown when vehicle has 2+ photos) */}
-      {totalPhotos > 1 && (
-        <>
-          {/* Photo Counter Badge (Top Right) */}
+      {/* Exterior / Interior Photo Category Badge + Counter Badge (Top Right) */}
+      <div className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 pointer-events-none">
+        {currentItem?.category && (
+          <span className="inline-flex items-center px-2 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-semibold uppercase tracking-wider text-[#FFD29D]">
+            {currentItem.category === 'interior'
+              ? 'Interior'
+              : currentItem.category === 'exterior'
+                ? 'Exterior'
+                : 'Gallery'}
+          </span>
+        )}
+        {totalPhotos > 1 && (
           <span
             aria-live="polite"
-            className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-mono font-semibold text-[#FAF7F2] tabular-nums pointer-events-none"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-mono font-semibold text-[#FAF7F2] tabular-nums"
           >
             <Images className="w-3 h-3 text-[#FF8A2B]" aria-hidden="true" />
             <span>
               {safeIndex + 1} / {totalPhotos}
             </span>
           </span>
+        )}
+      </div>
+
+      {/* Multi-Image Gallery Controls (only shown when vehicle has 2+ photos) */}
+      {totalPhotos > 1 && (
+        <>
 
           {/* Previous Arrow */}
           <button
@@ -382,12 +334,16 @@ export function FleetSection({
   prefilledNote,
   currentUser,
   onOpenAuthModal,
+  onRequestAuthForBooking,
   onSignOut,
   autoSearchSignal = 0,
+  postAuthBookingSignal = 0,
   isStandalonePage = false,
 }: FleetSectionProps) {
-  const [hasSearched, setHasSearched] = useState(false);
-  const [committedCriteria, setCommittedCriteria] = useState<CarSearchCriteria | null>(null);
+  const [hasSearched, setHasSearched] = useState(true);
+  const [committedCriteria, setCommittedCriteria] = useState<CarSearchCriteria | null>(() => ({
+    ...searchCriteria,
+  }));
   const [searchError, setSearchError] = useState<string | null>(null);
 
   // Customer details inside the same single unified column
@@ -396,14 +352,7 @@ export function FleetSection({
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Razorpay payment config & state
-  const [paymentConfig, setPaymentConfig] = useState<PaymentGatewayConfig>({
-    configured: false,
-    keyId: null,
-    feePercent: DEFAULT_RAZORPAY_FEE_PERCENT,
-    mode: 'unconfigured',
-  });
-  const [payingOnline, setPayingOnline] = useState(false);
+  // Pay at Pickup booking state
   const [submitting, setSubmitting] = useState(false);
   const [bookingStep, setBookingStep] = useState<1 | 2 | 3>(1);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -414,10 +363,8 @@ export function FleetSection({
     vehicleLabel: string;
     packageSummary: string;
     rentAmount: number;
-    platformFeeAmount: number;
-    totalPaidAmount?: number;
-    razorpayPaymentId?: string;
-    paidOnline: boolean;
+    paymentMethod: 'pay_at_pickup';
+    paymentStatus: 'unpaid';
     includedKm: number;
     pickupLocation: string;
     pickupDateTime: string;
@@ -430,8 +377,8 @@ export function FleetSection({
   const [checkingDateAvailability, setCheckingDateAvailability] = useState(false);
 
   const hasManualSelectionRef = useRef(false);
-  const pendingSearchAfterAuthRef = useRef(false);
   const lastAutoSearchSignalRef = useRef(0);
+  const lastPostAuthBookingSignalRef = useRef(0);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
@@ -454,23 +401,6 @@ export function FleetSection({
       setNotes(prefilledNote);
     }
   }, [prefilledNote]);
-
-  useEffect(() => {
-    let active = true;
-    void fetch(apiUrl('/api/payments/config'))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: PaymentGatewayConfig | null) => {
-        if (active && data && typeof data.feePercent === 'number') {
-          setPaymentConfig(data);
-        }
-      })
-      .catch(() => {
-        // Keep safe defaults
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   async function refreshDateAvailability(
     pickupDateTime: string,
@@ -589,21 +519,7 @@ export function FleetSection({
   }
 
   useEffect(() => {
-    if (!currentUser) {
-      if (hasSearched) {
-        setHasSearched(false);
-        setCommittedCriteria(null);
-        setBookingStep(1);
-        setTermsAccepted(false);
-      }
-      return;
-    }
-
-    const shouldRunPending = pendingSearchAfterAuthRef.current;
-    const shouldRunSignal = autoSearchSignal > lastAutoSearchSignalRef.current;
-    if (!shouldRunPending && !shouldRunSignal) return;
-
-    pendingSearchAfterAuthRef.current = false;
+    if (autoSearchSignal <= lastAutoSearchSignalRef.current) return;
     lastAutoSearchSignalRef.current = autoSearchSignal;
     hasManualSelectionRef.current = false;
     setSearchError(null);
@@ -611,6 +527,53 @@ export function FleetSection({
     setSubmittedRef(null);
     commitSearchResults(searchCriteria);
   });
+
+  // Immediately after signing in from a "Book Now" click, return user directly to the preserved car's booking form
+  useEffect(() => {
+    if (!currentUser || postAuthBookingSignal <= lastPostAuthBookingSignalRef.current) return;
+    lastPostAuthBookingSignalRef.current = postAuthBookingSignal;
+    hasManualSelectionRef.current = true;
+    setHasSearched(true);
+    setBookingError(null);
+
+    const targetVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+    const activeCriteria = committedCriteria ?? searchCriteria;
+    if (targetVehicle && !matchesSeaterFilter(targetVehicle, activeCriteria.seater)) {
+      const relaxed = { ...activeCriteria, seater: 'all' as SeaterFilter };
+      onCriteriaChange(relaxed);
+      setCommittedCriteria(relaxed);
+    } else if (!committedCriteria) {
+      setCommittedCriteria({ ...searchCriteria });
+    }
+
+    requestAnimationFrame(() => {
+      confirmBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const cleanName = customerName.trim();
+      const cleanPhone = customerPhone.trim();
+      const cleanEmail = (customerEmail.trim() || currentUser.email || '').trim();
+      if (!cleanName || cleanName.length < 2) {
+        nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        nameInputRef.current?.focus();
+      } else if (!ENQUIRY_PHONE_REGEX.test(cleanPhone) || cleanPhone.replace(/\D/g, '').length < 10) {
+        phoneInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        phoneInputRef.current?.focus();
+      } else if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        emailInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        emailInputRef.current?.focus();
+      }
+    });
+  }, [
+    currentUser,
+    postAuthBookingSignal,
+    vehicles,
+    selectedVehicleId,
+    committedCriteria,
+    searchCriteria,
+    onCriteriaChange,
+    customerName,
+    customerPhone,
+    customerEmail,
+  ]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -637,21 +600,19 @@ export function FleetSection({
       return;
     }
 
-    if (!currentUser) {
-      pendingSearchAfterAuthRef.current = true;
-      onOpenAuthModal('Sign in to search and view available cars.');
-      return;
-    }
-
     commitSearchResults(searchCriteria);
   }
 
   function handleResetSearch() {
     hasManualSelectionRef.current = false;
-    pendingSearchAfterAuthRef.current = false;
+    const resetCriteria: CarSearchCriteria = {
+      ...searchCriteria,
+      seater: 'all',
+    };
+    onCriteriaChange(resetCriteria);
     setDateAvailabilityMap({});
-    setHasSearched(false);
-    setCommittedCriteria(null);
+    setHasSearched(true);
+    setCommittedCriteria(resetCriteria);
     setBookingStep(1);
     setTermsAccepted(false);
     setSearchError(null);
@@ -660,7 +621,7 @@ export function FleetSection({
   }
 
   const matchedResults = useMemo(() => {
-    if (!currentUser || !hasSearched || !committedCriteria) return [];
+    if (!hasSearched || !committedCriteria) return [];
     return vehicles
       .filter((v) => matchesSeaterFilter(v, committedCriteria.seater))
       .map((vehicle) => {
@@ -719,19 +680,22 @@ export function FleetSection({
     );
   }, [matchedResults, selectedVehicleId]);
 
-  const selectedFeeBreakdown = useMemo(() => {
-    if (!selectedMatch) return null;
-    return calculatePaymentBreakdown(
-      selectedMatch.estimate.estimatedTotal,
-      paymentConfig.feePercent,
-    );
-  }, [selectedMatch, paymentConfig.feePercent]);
-
-  function handleChooseVehicle(vehicleId: string) {
+  function handleStartBooking(vehicle: VehicleRecord) {
     hasManualSelectionRef.current = true;
-    onVehicleChange(vehicleId);
+    onVehicleChange(vehicle.id);
     setBookingError(null);
     setTermsAccepted(false);
+
+    if (!currentUser) {
+      const reason = `Sign in or create a free customer account to book the ${vehicle.make} ${vehicle.model}.`;
+      if (onRequestAuthForBooking) {
+        onRequestAuthForBooking(vehicle.id, reason);
+      } else {
+        onOpenAuthModal(reason);
+      }
+      return;
+    }
+
     requestAnimationFrame(() => {
       confirmBarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
@@ -739,17 +703,20 @@ export function FleetSection({
 
   function handleProceedToTerms() {
     setBookingError(null);
-    if (!currentUser) {
-      onOpenAuthModal(
-        'Sign in or create a customer account to review Terms & Conditions and complete your booking.',
-      );
-      return;
-    }
-
     const activeCriteria = committedCriteria ?? searchCriteria;
     const chosenVehicle = selectedMatch?.vehicle;
     if (!chosenVehicle) {
       setBookingError('Please search and select a car first.');
+      return;
+    }
+
+    if (!currentUser) {
+      const reason = `Sign in or create a customer account to book the ${chosenVehicle.make} ${chosenVehicle.model} and review Terms & Conditions.`;
+      if (onRequestAuthForBooking) {
+        onRequestAuthForBooking(chosenVehicle.id, reason);
+      } else {
+        onOpenAuthModal(reason);
+      }
       return;
     }
 
@@ -815,200 +782,10 @@ export function FleetSection({
     return { valid: true, cleanName, cleanPhone, cleanEmail };
   }
 
-  async function handlePayWithRazorpay(targetVehicle?: VehicleRecord) {
+  async function handleConfirmPayAtPickup(targetVehicle?: VehicleRecord) {
     setBookingError(null);
     if (!currentUser) {
-      onOpenAuthModal('Please sign in to proceed with Razorpay online payment.');
-      return;
-    }
-    if (!termsAccepted) {
-      setBookingError(
-        'Please tick the checkbox to accept the GUNA Rent A Car Terms & Conditions and Cancellation Policy before proceeding.',
-      );
-      return;
-    }
-    const activeCriteria = committedCriteria ?? searchCriteria;
-    const chosenVehicle = targetVehicle ?? selectedMatch?.vehicle;
-    if (!chosenVehicle) {
-      setBookingError('Please search and select a car first.');
-      return;
-    }
-
-    const avail = evaluateVehicleAvailability(chosenVehicle, activeCriteria.pickupDateTime);
-    if (!avail.canPayOnlineNow) {
-      setBookingError(avail.detailText);
-      return;
-    }
-    const dateAvail = dateAvailabilityMap[chosenVehicle.id];
-    if (dateAvail && (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0)) {
-      setBookingError(
-        `All units of ${chosenVehicle.make} ${chosenVehicle.model} are already booked during your selected dates. Please pick different dates or another available vehicle.`,
-      );
-      return;
-    }
-
-    const check = validateCustomerInputs();
-    if (!check.valid) return;
-
-    setPayingOnline(true);
-    try {
-      const sdkReady = await loadRazorpayCheckoutScript();
-      if (!sdkReady || !window.Razorpay) {
-        setBookingError(
-          'Could not load Razorpay Checkout right now. Please check your connection or submit a free enquiry.',
-        );
-        setPayingOnline(false);
-        return;
-      }
-
-      const orderRes = await fetch(apiUrl('/api/payments/create-order'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vehicleId: chosenVehicle.id,
-          rentPackage: activeCriteria.rentPackage,
-          seater: activeCriteria.seater,
-          pickupLocation: activeCriteria.pickupLocation,
-          pickupDateTime: activeCriteria.pickupDateTime,
-          dropoffDateTime: activeCriteria.dropoffDateTime,
-          customerName: check.cleanName,
-          customerPhone: check.cleanPhone,
-          customerEmail: check.cleanEmail,
-          notes: notes.trim(),
-        }),
-      });
-
-      const orderData = (await orderRes.json().catch(() => ({}))) as {
-        error?: string;
-        keyId?: string;
-        orderId?: string;
-        amountPaise?: number;
-        currency?: string;
-        referenceCode?: string;
-        vehicleLabel?: string;
-        packageSummary?: string;
-        includedKm?: number;
-        breakdown?: {
-          rentAmount: number;
-          platformFeeAmount: number;
-          totalPayable: number;
-        };
-      };
-
-      if (!orderRes.ok || !orderData.orderId || !orderData.keyId || !orderData.amountPaise) {
-        if (orderRes.status === 409) {
-          void refreshDateAvailability(
-            activeCriteria.pickupDateTime,
-            activeCriteria.dropoffDateTime,
-          );
-        }
-        setBookingError(
-          orderData.error || 'Unable to start Razorpay checkout. You can submit an enquiry below.',
-        );
-        setPayingOnline(false);
-        return;
-      }
-
-      const rzp = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.amountPaise,
-        currency: orderData.currency || 'INR',
-        name: 'GUNA Self Drive — Trichy',
-        description: `${orderData.vehicleLabel} · ${orderData.packageSummary}`,
-        order_id: orderData.orderId,
-        prefill: {
-          name: check.cleanName,
-          email: check.cleanEmail || undefined,
-          contact: check.cleanPhone,
-        },
-        notes: {
-          referenceCode: orderData.referenceCode || '',
-          vehicle: orderData.vehicleLabel || '',
-        },
-        theme: { color: '#E8761A' },
-        modal: {
-          ondismiss: () => {
-            setPayingOnline(false);
-          },
-        },
-        handler: (rzpResponse: RazorpayHandlerResponse) => {
-          void (async () => {
-            try {
-              const verifyRes = await fetch(apiUrl('/api/payments/verify'), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(rzpResponse),
-              });
-              const verifyData = (await verifyRes.json().catch(() => ({}))) as {
-                verified?: boolean;
-                error?: string;
-                referenceCode?: string;
-                vehicleLabel?: string;
-                packageSummary?: string;
-                includedKm?: number;
-                rentAmount?: number;
-                platformFeeAmount?: number;
-                totalPaidAmount?: number;
-                razorpayPaymentId?: string;
-              };
-
-              if (!verifyRes.ok || !verifyData.verified) {
-                setBookingError(
-                  verifyData.error ||
-                    'Payment verification failed. Please contact Vijay at 95976 83160 with your Razorpay Payment ID.',
-                );
-                return;
-              }
-
-              setSubmittedRef({
-                referenceCode: verifyData.referenceCode || orderData.referenceCode || '',
-                customerName: check.cleanName,
-                vehicleLabel: verifyData.vehicleLabel || orderData.vehicleLabel || '',
-                packageSummary: verifyData.packageSummary || orderData.packageSummary || '',
-                rentAmount: verifyData.rentAmount ?? orderData.breakdown?.rentAmount ?? 0,
-                platformFeeAmount:
-                  verifyData.platformFeeAmount ?? orderData.breakdown?.platformFeeAmount ?? 0,
-                totalPaidAmount:
-                  verifyData.totalPaidAmount ?? orderData.breakdown?.totalPayable ?? 0,
-                razorpayPaymentId:
-                  verifyData.razorpayPaymentId || rzpResponse.razorpay_payment_id,
-                paidOnline: true,
-                includedKm: verifyData.includedKm ?? orderData.includedKm ?? 300,
-                pickupLocation: activeCriteria.pickupLocation,
-                pickupDateTime: activeCriteria.pickupDateTime,
-                dropoffDateTime: activeCriteria.dropoffDateTime,
-              });
-              setBookingStep(3);
-              setTermsAccepted(false);
-              setCustomerName(currentUser?.displayName || '');
-              setCustomerPhone('');
-              setCustomerEmail(currentUser?.email || '');
-              setNotes('');
-              requestAnimationFrame(() => {
-                resultsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              });
-            } catch {
-              setBookingError(
-                'Network error while confirming payment. Share your Razorpay receipt with Vijay at 95976 83160.',
-              );
-            } finally {
-              setPayingOnline(false);
-            }
-          })();
-        },
-      });
-
-      rzp.open();
-    } catch {
-      setBookingError('Could not launch Razorpay Checkout. Please try again or call 95976 83160.');
-      setPayingOnline(false);
-    }
-  }
-
-  async function handleConfirmEnquiryOnly(targetVehicle?: VehicleRecord) {
-    setBookingError(null);
-    if (!currentUser) {
-      onOpenAuthModal('Please sign in to confirm your booking enquiry.');
+      onOpenAuthModal('Please sign in to confirm your Pay at Pickup booking.');
       return;
     }
     if (!termsAccepted) {
@@ -1064,6 +841,8 @@ export function FleetSection({
           customerPhone: check.cleanPhone,
           customerEmail: check.cleanEmail,
           notes: notes.trim(),
+          paymentMethod: 'pay_at_pickup',
+          paymentStatus: 'unpaid',
         }),
       });
 
@@ -1073,7 +852,6 @@ export function FleetSection({
         vehicleLabel?: string;
         packageSummary?: string;
         rentAmount?: number;
-        platformFeeAmount?: number;
         includedKm?: number;
       };
 
@@ -1086,7 +864,7 @@ export function FleetSection({
         }
         setBookingError(
           data.error ||
-            'Could not submit your enquiry right now. Please try again or call 95976 83160 directly.',
+            'Could not confirm your booking right now. Please try again or call 95976 83160 directly.',
         );
         return;
       }
@@ -1097,11 +875,8 @@ export function FleetSection({
         vehicleLabel: data.vehicleLabel || `${chosenVehicle.make} ${chosenVehicle.model}`,
         packageSummary: data.packageSummary || estimate.packageSummary,
         rentAmount: data.rentAmount ?? estimate.estimatedTotal,
-        platformFeeAmount:
-          data.platformFeeAmount ??
-          calculatePaymentBreakdown(estimate.estimatedTotal, paymentConfig.feePercent)
-            .platformFeeAmount,
-        paidOnline: false,
+        paymentMethod: 'pay_at_pickup',
+        paymentStatus: 'unpaid',
         includedKm: data.includedKm ?? estimate.includedKm,
         pickupLocation: activeCriteria.pickupLocation,
         pickupDateTime: activeCriteria.pickupDateTime,
@@ -1118,7 +893,7 @@ export function FleetSection({
       });
     } catch {
       setBookingError(
-        'Could not submit your enquiry right now. Please try again or call 95976 83160 directly.',
+        'Could not confirm your booking right now. Please try again or call 95976 83160 directly.',
       );
     } finally {
       setSubmitting(false);
@@ -1160,7 +935,7 @@ export function FleetSection({
           </h2>
           <p className="mt-4 text-base text-[#5A524C] leading-relaxed">
             Choose your rent package, seater, pickup location, travel dates, and contact details
-            below to see live car availability, real photos, and instant Razorpay checkout.
+            below to see live car availability, real photos, and confirm with Pay at Pickup.
           </p>
         </MaskedReveal>
 
@@ -1345,7 +1120,7 @@ export function FleetSection({
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFF7EF] border border-[#F26B1D]/30 px-4 py-3">
                 <p className="text-xs text-[#4A433E] leading-relaxed">
-                  Browse &amp; search cars freely. <strong className="text-[#0B0908]">Sign in</strong> to auto-fill your details and complete your booking.
+                  All cars &amp; photos are open to browse. <strong className="text-[#0B0908]">Sign in</strong> only when you&apos;re ready to book.
                 </p>
                 <button
                   type="button"
@@ -1480,10 +1255,10 @@ export function FleetSection({
           </div>
         </motion.form>
 
-        {/* Results Gate: NO car photos shown until customer signs in and submits search */}
+        {/* Public Fleet Gallery & Results */}
         <div ref={resultsSectionRef} className="mt-12 scroll-mt-24">
           {/* Clean 3-Step Booking Progress Bar */}
-          {((Boolean(currentUser) && hasSearched) || submittedRef) && (
+          {(hasSearched || submittedRef) && (
             <nav
               aria-label="Booking progress"
               className="max-w-3xl mx-auto mb-8 light-bento rounded-2xl px-4 py-3.5 sm:px-6"
@@ -1492,10 +1267,7 @@ export function FleetSection({
                 {[
                   { num: 1 as const, label: 'Select Car & Details' },
                   { num: 2 as const, label: 'Terms & Conditions' },
-                  {
-                    num: 3 as const,
-                    label: paymentConfig.configured ? 'Payment & Confirm' : 'Confirm Booking',
-                  },
+                  { num: 3 as const, label: 'Confirm Booking' },
                 ].map((stepItem) => {
                   const activeStep = submittedRef ? 3 : bookingStep;
                   const isDone = activeStep > stepItem.num || (stepItem.num === 3 && Boolean(submittedRef));
@@ -1552,48 +1324,25 @@ export function FleetSection({
                     />
                     <div>
                       <p className="text-xs font-semibold text-emerald-700">
-                        {submittedRef.paidOnline
-                          ? `Payment Verified & Booking Confirmed · ${submittedRef.referenceCode}`
-                          : `Enquiry Recorded · Reference ${submittedRef.referenceCode}`}
+                        Booking Confirmed — Pay at Pickup · Ref {submittedRef.referenceCode}
                       </p>
                       <h3 className="text-xl font-bold text-[#0B0908] mt-1">
-                        {submittedRef.paidOnline
-                          ? 'Your Razorpay payment is confirmed!'
-                          : 'Thank you — your booking enquiry has been saved'}
+                        Your booking is confirmed!
                       </h3>
                       <p className="text-sm text-[#4A433E] mt-2 max-w-xl leading-relaxed">
-                        {submittedRef.paidOnline ? (
-                          <>
-                            Paid{' '}
-                            <strong className="text-[#D95B0E]">
-                              {formatINR(submittedRef.totalPaidAmount ?? submittedRef.rentAmount)}
-                            </strong>{' '}
-                            for <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong>{' '}
-                            ({submittedRef.packageSummary}, {submittedRef.includedKm.toLocaleString('en-IN')}{' '}
-                            kms included). Rental fare{' '}
-                            <strong className="text-[#0B0908]">
-                              {formatINR(submittedRef.rentAmount)}
-                            </strong>{' '}
-                            + online payment fee {formatINR(submittedRef.platformFeeAmount)}.
-                          </>
-                        ) : (
-                          <>
-                            Our team at GUNA Trichy will confirm vehicle availability and share
-                            final pre-booking payment steps for the{' '}
-                            <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong> (
-                            {submittedRef.packageSummary}, rental fare{' '}
-                            <strong className="text-[#D95B0E]">
-                              {formatINR(submittedRef.rentAmount)}
-                            </strong>{' '}
-                            including {submittedRef.includedKm.toLocaleString('en-IN')} kms).
-                          </>
-                        )}
+                        Reserved{' '}
+                        <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong> (
+                        {submittedRef.packageSummary},{' '}
+                        {submittedRef.includedKm.toLocaleString('en-IN')} kms included). Pay{' '}
+                        <strong className="text-[#D95B0E]">
+                          {formatINR(submittedRef.rentAmount)}
+                        </strong>{' '}
+                        directly at pickup (Cash, UPI, or Card) — zero online payment fees. A
+                        confirmation email has been sent to your registered email address.
                       </p>
-                      {submittedRef.razorpayPaymentId && (
-                        <p className="mt-2 font-mono text-xs text-emerald-700">
-                          Razorpay Payment ID: {submittedRef.razorpayPaymentId}
-                        </p>
-                      )}
+                      <p className="mt-2 font-mono text-xs text-emerald-700">
+                        Payment Method: Pay at Pickup · Status: Pending
+                      </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap sm:flex-col gap-3 shrink-0">
@@ -1642,13 +1391,13 @@ export function FleetSection({
                 <p className="mt-2.5 text-sm sm:text-base text-[#5A524C] max-w-xl mx-auto leading-relaxed">
                   Fill in your trip details above and click{' '}
                   <strong className="text-[#0B0908]">Search Available Cars</strong> to view real-time
-                  car availability updated daily by our manager and pay securely via Razorpay.
+                  car availability updated daily by our manager and confirm with Pay at Pickup.
                 </p>
 
                 <div className="mt-8 pt-6 border-t border-black/[0.08] grid grid-cols-2 sm:grid-cols-4 gap-5 text-left">
                   <div>
-                    <p className="text-xs font-semibold text-[#D95B0E]">Hourly</p>
-                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">Flexible · Min 4 hrs</p>
+                    <p className="text-xs font-semibold text-[#D95B0E]">Half Day</p>
+                    <p className="mt-1 text-xs sm:text-sm text-[#4A433E]">12 hours · 100 kms</p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-[#D95B0E]">Daily</p>
@@ -1664,7 +1413,7 @@ export function FleetSection({
                   </div>
                 </div>
               </motion.div>
-            ) : bookingStep === 2 && selectedMatch && selectedFeeBreakdown && committedCriteria ? (
+            ) : bookingStep === 2 && selectedMatch && committedCriteria ? (
               <motion.div
                 key="step-2-terms-acceptance"
                 initial={{ opacity: 0, y: 14 }}
@@ -1708,7 +1457,8 @@ export function FleetSection({
                         </span>
                       </p>
                       <p className="text-xs text-[#5A524C] mt-1">
-                        {committedCriteria.pickupLocation} · {selectedMatch.estimate.includedKm.toLocaleString('en-IN')} kms included · After 300 kms: ₹{selectedMatch.vehicle.excessKmRate}/km
+                        {committedCriteria.pickupLocation} · {selectedMatch.estimate.includedKm.toLocaleString('en-IN')} kms included · After{' '}
+                        {selectedMatch.estimate.rentPackage === 'half_day' ? '100' : '300'} kms: ₹{selectedMatch.vehicle.excessKmRate}/km
                       </p>
                     </div>
                     <div className="sm:text-right text-xs text-[#5A524C] tabular-nums">
@@ -1720,38 +1470,23 @@ export function FleetSection({
 
                   <div className="pt-3 border-t border-black/[0.08] space-y-1.5 text-xs sm:text-sm tabular-nums">
                     <div className="flex items-center justify-between text-[#4A433E]">
-                      <span>Rental Package Fare (Manager Account)</span>
+                      <span>Base Rental Package Fare</span>
                       <span className="font-mono font-semibold text-[#0B0908]">
-                        {formatINR(selectedFeeBreakdown.rentAmount)}
+                        {formatINR(selectedMatch.estimate.estimatedTotal)}
                       </span>
                     </div>
-                    {paymentConfig.configured ? (
-                      <>
-                        <div className="flex items-center justify-between text-[#5A524C]">
-                          <span>
-                            Online Payment &amp; Platform Fee ({selectedFeeBreakdown.platformFeePercent}% incl. GST)
-                          </span>
-                          <span className="font-mono text-[#1C1714]">
-                            + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
-                          </span>
-                        </div>
-                        <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                          <span className="font-semibold text-[#0B0908]">
-                            Total Payable Online (UPI / Cards / NetBanking)
-                          </span>
-                          <span className="font-mono text-lg font-bold text-[#D95B0E]">
-                            {formatINR(selectedFeeBreakdown.totalPayable)}
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                        <span className="font-semibold text-[#0B0908]">Estimated Rental Fare</span>
-                        <span className="font-mono text-lg font-bold text-[#D95B0E]">
-                          {formatINR(selectedFeeBreakdown.rentAmount)}
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between text-[#5A524C]">
+                      <span>Online Payment / Gateway Fee</span>
+                      <span className="font-mono text-emerald-700 font-semibold">₹0 (Pay at Pickup)</span>
+                    </div>
+                    <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                      <span className="font-semibold text-[#0B0908]">
+                        Total Payable at Pickup (Cash / UPI / Card)
+                      </span>
+                      <span className="font-mono text-lg font-bold text-[#D95B0E]">
+                        {formatINR(selectedMatch.estimate.estimatedTotal)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1784,7 +1519,7 @@ export function FleetSection({
                     <li className="flex items-start gap-2.5">
                       <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
                       <span>
-                        <strong className="text-[#0B0908]">Cancellation &amp; Refund Policy:</strong> Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong> deducted from the base rental fare (the <strong>2.36% online payment gateway processing fee is non-refundable</strong>). <strong className="text-[#0B0908]">No refund</strong> applies for no-shows or after vehicle pickup. Approved refunds are processed back to the original payment source within <strong>5–7 working days</strong> via Razorpay.
+                        <strong className="text-[#0B0908]">Pay at Pickup &amp; Cancellation Policy:</strong> Zero online payment or gateway fee — pay the full base rental fare directly at vehicle delivery (Cash, UPI, or Card). Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong>. No refund applies after vehicle pickup. Call Vijay on 95976 83160 for rescheduling or assistance.
                       </span>
                     </li>
                   </ul>
@@ -1900,75 +1635,41 @@ export function FleetSection({
                   </button>
 
                   <div className="flex flex-col sm:items-end gap-2.5 flex-1">
-                    {paymentConfig.configured && selectedMatch.dateStatus.canBookForDates ? (
-                      <>
-                        <motion.button
-                          whileHover={termsAccepted ? { y: -1 } : undefined}
-                          whileTap={termsAccepted ? { scale: 0.985 } : undefined}
-                          type="button"
-                          disabled={!termsAccepted || payingOnline || submitting}
-                          onClick={() => void handlePayWithRazorpay(selectedMatch.vehicle)}
-                          className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
-                        >
-                          {payingOnline ? (
-                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                          ) : (
-                            <CreditCard className="w-4 h-4" aria-hidden="true" />
-                          )}
-                          <span>
-                            {payingOnline
-                              ? 'Opening Razorpay...'
-                              : `Proceed to Payment · ${formatINR(selectedFeeBreakdown.totalPayable)}`}
-                          </span>
-                        </motion.button>
-                        <button
-                          type="button"
-                          disabled={!termsAccepted || submitting || payingOnline}
-                          onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                          className="btn-light-pill w-full sm:w-auto py-2 px-4 text-xs font-medium disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                          {submitting
-                            ? 'Confirming Enquiry...'
-                            : 'Or Submit Enquiry Without Paying Now'}
-                        </button>
-                      </>
-                    ) : (
-                      <motion.button
-                        whileHover={
-                          termsAccepted && selectedMatch.dateStatus.canBookForDates
-                            ? { y: -1 }
-                            : undefined
-                        }
-                        whileTap={
-                          termsAccepted && selectedMatch.dateStatus.canBookForDates
-                            ? { scale: 0.985 }
-                            : undefined
-                        }
-                        type="button"
-                        disabled={
-                          !termsAccepted || submitting || !selectedMatch.dateStatus.canBookForDates
-                        }
-                        onClick={() => void handleConfirmEnquiryOnly(selectedMatch.vehicle)}
-                        className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
-                      >
+                    <motion.button
+                      whileHover={
+                        termsAccepted && selectedMatch.dateStatus.canBookForDates
+                          ? { y: -1 }
+                          : undefined
+                      }
+                      whileTap={
+                        termsAccepted && selectedMatch.dateStatus.canBookForDates
+                          ? { scale: 0.985 }
+                          : undefined
+                      }
+                      type="button"
+                      disabled={
+                        !termsAccepted || submitting || !selectedMatch.dateStatus.canBookForDates
+                      }
+                      onClick={() => void handleConfirmPayAtPickup(selectedMatch.vehicle)}
+                      className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                    >
+                      {submitting ? (
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      ) : (
                         <Send className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          {!selectedMatch.dateStatus.canBookForDates
-                            ? 'Booked for Selected Dates'
-                            : submitting
-                              ? 'Confirming Enquiry...'
-                              : 'Confirm Booking Enquiry'}
-                        </span>
-                      </motion.button>
-                    )}
+                      )}
+                      <span>
+                        {!selectedMatch.dateStatus.canBookForDates
+                          ? 'Booked for Selected Dates'
+                          : submitting
+                            ? 'Confirming Booking...'
+                            : 'Confirm Booking (Pay at Pickup)'}
+                      </span>
+                    </motion.button>
 
                     <p className="flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                      <span>
-                        {paymentConfig.configured
-                          ? `Razorpay ${paymentConfig.mode === 'test' ? 'Test Mode' : 'Secured'} · UPI, Cards & NetBanking`
-                          : 'Free booking enquiry — our team confirms availability & payment directly'}
-                      </span>
+                      <span>Zero online fees · Pay Cash, UPI, or Card directly at vehicle pickup</span>
                     </p>
                   </div>
                 </div>
@@ -2002,7 +1703,7 @@ export function FleetSection({
                     className="btn-light-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold whitespace-nowrap self-start sm:self-auto cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
-                    <span>Clear Search</span>
+                    <span>Show All Cars</span>
                   </button>
                 </div>
 
@@ -2120,7 +1821,7 @@ export function FleetSection({
                                 <button
                                   type="button"
                                   disabled={!dateStatus.canBookForDates}
-                                  onClick={() => handleChooseVehicle(vehicle.id)}
+                                  onClick={() => handleStartBooking(vehicle)}
                                   className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 ${
                                     !dateStatus.canBookForDates
                                       ? 'rounded-full bg-red-50 text-red-700 border border-red-200 cursor-not-allowed opacity-85'
@@ -2137,15 +1838,18 @@ export function FleetSection({
                                           ? 'Unavailable'
                                           : 'Adjust Time'}
                                     </span>
-                                  ) : isSelected ? (
+                                  ) : isSelected && currentUser ? (
                                     <>
                                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                       <span>Selected</span>
                                     </>
                                   ) : (
                                     <>
-                                      <span>Select Car</span>
-                                      <ArrowRight className="w-3.5 h-3.5 text-[#E86614]" aria-hidden="true" />
+                                      <span>Book Now</span>
+                                      <ArrowRight
+                                        className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-[#E86614]'}`}
+                                        aria-hidden="true"
+                                      />
                                     </>
                                   )}
                                 </button>
@@ -2156,8 +1860,8 @@ export function FleetSection({
                       })}
                     </div>
 
-                    {/* Inline Selected Car Razorpay Checkout & Confirmation Bar */}
-                    {selectedMatch && selectedFeeBreakdown && (
+                    {/* Inline Selected Car Pay at Pickup Summary Bar */}
+                    {selectedMatch && (
                       <motion.div
                         ref={confirmBarRef}
                         initial={{ opacity: 0, y: 14 }}
@@ -2166,11 +1870,11 @@ export function FleetSection({
                         className="mt-8 light-bento-featured rounded-3xl p-6 sm:p-8 space-y-5"
                       >
                         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-                          {/* Left: Selected Vehicle + Transparent Customer-Borne Fee Breakdown */}
+                          {/* Left: Selected Vehicle + Transparent Pay at Pickup Fare Summary */}
                           <div className="space-y-3 flex-1">
                             <div>
                               <p className="text-xs font-semibold text-[#D95B0E]">
-                                Full-Trip Booking Breakdown · 100% Rent Credited to GUNA Self Drive
+                                Booking Summary · Pay at Pickup (Zero Online Fees)
                               </p>
                               <h3 className="text-xl font-bold text-[#0B0908] mt-0.5">
                                 {selectedMatch.vehicle.make} {selectedMatch.vehicle.model}{' '}
@@ -2180,48 +1884,34 @@ export function FleetSection({
                               </h3>
                               <p className="text-xs text-[#5A524C] tabular-nums mt-1">
                                 Includes {selectedMatch.estimate.includedKm.toLocaleString('en-IN')}{' '}
-                                kms · After 300 kms: ₹{selectedMatch.vehicle.excessKmRate}/km ·
-                                FASTag settled on return
+                                kms · After{' '}
+                                {selectedMatch.estimate.rentPackage === 'half_day' ? '100' : '300'}{' '}
+                                kms: ₹{selectedMatch.vehicle.excessKmRate}/km · FASTag settled on
+                                return
                               </p>
                             </div>
 
                             <div className="bg-[#FAF8F5] border border-black/[0.08] rounded-2xl p-4 max-w-md space-y-2 text-xs sm:text-sm tabular-nums">
                               <div className="flex items-center justify-between text-[#4A433E]">
-                                <span>Rental Package Fare (Manager Account)</span>
+                                <span>Base Rental Package Fare</span>
                                 <span className="font-mono font-semibold text-[#0B0908]">
-                                  {formatINR(selectedFeeBreakdown.rentAmount)}
+                                  {formatINR(selectedMatch.estimate.estimatedTotal)}
                                 </span>
                               </div>
-                              {paymentConfig.configured ? (
-                                <>
-                                  <div className="flex items-center justify-between text-[#5A524C]">
-                                    <span>
-                                      Online Payment &amp; Platform Fee (
-                                      {selectedFeeBreakdown.platformFeePercent}% incl. GST)
-                                    </span>
-                                    <span className="font-mono text-[#1C1714]">
-                                      + {formatINR(selectedFeeBreakdown.platformFeeAmount)}
-                                    </span>
-                                  </div>
-                                  <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                                    <span className="font-semibold text-[#0B0908]">
-                                      Total Payable Online (UPI / Cards / NetBanking)
-                                    </span>
-                                    <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
-                                      {formatINR(selectedFeeBreakdown.totalPayable)}
-                                    </span>
-                                  </div>
-                                </>
-                              ) : (
-                                <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                                  <span className="font-semibold text-[#0B0908]">
-                                    Estimated Rental Fare
-                                  </span>
-                                  <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
-                                    {formatINR(selectedFeeBreakdown.rentAmount)}
-                                  </span>
-                                </div>
-                              )}
+                              <div className="flex items-center justify-between text-[#5A524C]">
+                                <span>Online Payment / Gateway Fee</span>
+                                <span className="font-mono text-emerald-700 font-semibold">
+                                  ₹0
+                                </span>
+                              </div>
+                              <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                                <span className="font-semibold text-[#0B0908]">
+                                  Payable at Pickup (Cash / UPI / Card)
+                                </span>
+                                <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
+                                  {formatINR(selectedMatch.estimate.estimatedTotal)}
+                                </span>
+                              </div>
                             </div>
                           </div>
 
@@ -2292,7 +1982,7 @@ export function FleetSection({
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                               <span>
                                 {currentUser
-                                  ? `Next: Review rental terms before ${paymentConfig.configured ? 'payment' : 'confirming enquiry'}`
+                                  ? 'Next: Review rental terms & confirm Pay at Pickup booking'
                                   : 'Quick Google or Email sign-in required before confirming booking'}
                               </span>
                             </p>

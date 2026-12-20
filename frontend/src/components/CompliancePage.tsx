@@ -125,9 +125,10 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           <h3 className="text-[#FAF7F2] font-semibold text-base">Our Fleet &amp; Service Promise</h3>
           <ul className="list-disc pl-5 space-y-2 text-sm">
             <li>
-              <strong className="text-[#FAF7F2]">Transparent Pricing:</strong> Clear 24-hour packages
-              with 300 kms included, upfront per-km excess rates (₹6/km to ₹8/km depending on car
-              model), and transparent FASTag settlement on return.
+              <strong className="text-[#FAF7F2]">Transparent Pricing:</strong> Clear Full-Day
+              (24-hour, 300 kms included) and Half-Day (12-hour, 100 kms included at 60% of the
+              24-hour base rate) packages, upfront per-km excess rates (₹6/km to ₹8/km depending on
+              car model), and transparent FASTag settlement on return.
             </li>
             <li>
               <strong className="text-[#FAF7F2]">Fleet Range:</strong> Nissan Magnite, Maruti Suzuki
@@ -220,30 +221,28 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
 
         <div className="space-y-2">
           <h3 className="text-[#FAF7F2] font-semibold text-base">
-            1. Pre-Booking &amp; Online Payment
+            1. Booking Confirmation &amp; Pay at Pickup
           </h3>
           <p className="text-sm">
-            Full trip rental payment is required before vehicle delivery to confirm a pre-booking;
-            partial advance payments are not accepted. Customers paying online via Razorpay bear the
-            transparent payment gateway &amp; GST convenience fee displayed before checkout so 100%
-            of the rental fare settles to {BUSINESS_INFO.legalEntityName}.
+            Confirm your reservation online with{' '}
+            <strong className="text-[#FAF7F2]">zero online payment or gateway fee</strong>. The full
+            base rental fare is payable directly at vehicle delivery via Cash, UPI, or Card to{' '}
+            {BUSINESS_INFO.legalEntityName}.
           </p>
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-[#FAF7F2] font-semibold text-base">2. Cancellation Eligibility</h3>
+          <h3 className="text-[#FAF7F2] font-semibold text-base">2. Cancellation Policy</h3>
           <ul className="list-disc pl-5 space-y-2 text-sm">
             <li>
-              <strong className="text-[#FAF7F2]">More than 24 Hours Prior to Pickup:</strong> A flat{' '}
-              <strong className="text-[#FAF7F2]">₹500 cancellation fee</strong> will be deducted
-              from the base rental fare (the 2.36% online payment gateway processing fee is
-              non-refundable).
+              <strong className="text-[#FAF7F2]">More than 24 Hours Prior to Pickup:</strong> Please
+              notify us early for cancellations or rescheduling (standard cancellation fee:{' '}
+              <strong className="text-[#FAF7F2]">₹500</strong>).
             </li>
             <li>
-              <strong className="text-[#FAF7F2]">Within 24 Hours of Pickup:</strong> A flat{' '}
-              <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong> will be deducted
-              from the base rental fare (the 2.36% online payment gateway processing fee is
-              non-refundable).
+              <strong className="text-[#FAF7F2]">Within 24 Hours of Pickup:</strong> Cancellations
+              within 24 hours of scheduled pickup incur a flat{' '}
+              <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong>.
             </li>
             <li>
               <strong className="text-[#FAF7F2]">No-Show / After Pickup:</strong>{' '}
@@ -258,14 +257,13 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
 
         <div className="space-y-2">
           <h3 className="text-[#FAF7F2] font-semibold text-base">
-            3. Razorpay Refund Processing Timeline (5–7 Working Days)
+            3. Modifications &amp; Refund Assistance
           </h3>
           <p className="text-sm">
-            Once a cancellation refund is approved, it is initiated through Razorpay and credited
-            back strictly to the <strong className="text-[#FAF7F2]">original payment source</strong>{' '}
-            (UPI, debit/credit card, or netbanking account) within{' '}
-            <strong className="text-[#FAF7F2]">5–7 working days</strong>, depending on your bank or
-            card issuer&apos;s settlement cycle.
+            Any approved fare adjustment or refund settled at the hub is processed transparently via
+            the <strong className="text-[#FAF7F2]">original payment mode</strong> (Cash, UPI, or
+            bank transfer) within <strong className="text-[#FAF7F2]">5–7 working days</strong> where
+            applicable.
           </p>
         </div>
 
@@ -288,11 +286,10 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
         </div>
 
         <div className="bg-[#0B0806]/90 border border-[#FF8A2B]/20 rounded-2xl p-4 text-xs sm:text-sm text-[#C9BEB2] space-y-1">
-          <p className="font-semibold text-[#FAF7F2]">Cancellation &amp; Refund Support</p>
+          <p className="font-semibold text-[#FAF7F2]">Cancellation &amp; Booking Support</p>
           <p>
             Call {BUSINESS_INFO.managerName} at {BUSINESS_INFO.phones.join(' / ')} or email{' '}
-            {BUSINESS_INFO.email} with your Booking Reference Code (e.g. GUNA-XXXXXX) and Razorpay
-            Payment ID.
+            {BUSINESS_INFO.email} with your Booking Reference Code (e.g. GUNA-XXXXXX).
           </p>
           <p className="text-[#8F857D]">{BUSINESS_INFO.address}</p>
         </div>
@@ -310,9 +307,11 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
 
       <ul className="list-disc pl-5 space-y-2.5 text-sm">
         <li>
-          <strong className="text-[#FAF7F2]">Standard Rental Cycle &amp; Allowance:</strong> 24 hours
-          with <strong className="text-[#FAF7F2]">300 kms included</strong> per 24-hour cycle. Base
-          rental fare excludes fuel and FASTag tolls.
+          <strong className="text-[#FAF7F2]">Rental Packages &amp; Allowances:</strong>{' '}
+          <strong className="text-[#FAF7F2]">Half Day</strong> (12 hours with 100 kms included,
+          priced at 60% of the 24-hour base rate) and{' '}
+          <strong className="text-[#FAF7F2]">Full Day / Standard Cycle</strong> (24 hours with 300
+          kms included per 24-hour cycle). Base rental fare excludes fuel and FASTag tolls.
         </li>
         <li>
           <strong className="text-[#FAF7F2]">After 300 kms (Per-km Excess Charges):</strong> Nissan
@@ -382,16 +381,15 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           official payment proof upon settlement.
         </li>
         <li>
-          <strong className="text-[#FAF7F2]">Pre-Booking &amp; Cancellation Policy:</strong> Full
-          trip payment is required prior to delivery (no partial advances). Online Razorpay
-          checkouts include the non-refundable 2.36% payment gateway &amp; GST fee. Cancellations{' '}
+          <strong className="text-[#FAF7F2]">Pay at Pickup &amp; Cancellation Policy:</strong>{' '}
+          Confirm your reservation online with zero online payment or gateway fee, and pay the full
+          base rental fare directly at vehicle delivery (Cash, UPI, or Card). Cancellations{' '}
           <strong className="text-[#FAF7F2]">more than 24 hours prior to pickup</strong> incur a
           flat <strong className="text-[#FAF7F2]">₹500 cancellation fee</strong>; cancellations{' '}
           <strong className="text-[#FAF7F2]">within 24 hours of pickup</strong> incur a flat{' '}
-          <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong> deducted from the base
-          rental fare. <strong className="text-[#FAF7F2]">No refund</strong> applies for no-shows or
-          after vehicle pickup. Approved refunds are processed back to the original payment source
-          within <strong className="text-[#FAF7F2]">5–7 working days</strong> via Razorpay.
+          <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong>.{' '}
+          <strong className="text-[#FAF7F2]">No refund</strong> applies after vehicle pickup. Call{' '}
+          {BUSINESS_INFO.managerName} at {BUSINESS_INFO.phones[0]} for rescheduling or assistance.
         </li>
         <li>
           <strong className="text-[#FAF7F2]">Governing Law &amp; Jurisdiction:</strong> These Terms

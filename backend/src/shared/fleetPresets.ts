@@ -308,7 +308,7 @@ export const DESTINATIONS_FROM_TRICHY: DestinationRoute[] = [
 
 export const RENTAL_TERMS = {
   pricingAndBilling: [
-    'Rental period: 24 hours with 300 kms included. Base fare excludes fuel and FASTag tolls.',
+    'Rental periods: Full Day (24 hours, 300 kms included) or Half Day (12 hours, 100 kms included at 60% of the 24-hour base rate). Base fare excludes fuel and FASTag tolls.',
     'Full-to-Full Fuel Policy: The vehicle will be provided with a full tank of petrol/fuel at pickup and must be returned with a full tank at drop-off.',
     'After 300 kms (Per km): Magnite ₹6/km · Fronx ₹7/km · Baleno ₹8/km · Dzire ₹8/km · Triber ₹7/km · Ertiga ₹8/km · Bolero ₹8/km.',
     'Mileage: Magnite 18 to 20 km/L · Fronx 20 to 22 km/L · Baleno 22 to 24 km/L · Dzire 22 to 24 km/L · Triber 15 to 18 km/L · Ertiga 15 to 18 km/L · Bolero 15 to 18 km/L.',
@@ -316,11 +316,11 @@ export const RENTAL_TERMS = {
     'FASTag toll charges incurred during the trip are settled at vehicle return. Tariffs may vary during peak festival periods.',
   ],
   bookingAndCancellation: [
-    'Full trip payment is required for pre-booking before vehicle delivery; partial advance payments are not accepted.',
-    'More than 24 Hours Prior to Pickup: A flat ₹500 cancellation fee will be deducted from the base rental fare (the 2.36% online payment gateway processing fee is non-refundable).',
-    'Within 24 Hours of Pickup: A flat ₹1,000 cancellation fee will be deducted from the base rental fare (the 2.36% online payment gateway processing fee is non-refundable).',
-    'No-Show / After Pickup: No refund is applicable for no-shows or cancellations after vehicle pickup.',
-    'Refund Timeline: Approved refunds are processed back to the original payment source within 5–7 working days via Razorpay.',
+    'Pay at Pickup: Confirm your booking online with zero online payment fee and pay the full base rental fare directly at vehicle delivery (Cash, UPI, or Card).',
+    'More than 24 Hours Prior to Pickup: Please inform us at least 24 hours before pickup for cancellations (standard cancellation fee: ₹500).',
+    'Within 24 Hours of Pickup: Cancellations within 24 hours of scheduled pickup incur a flat ₹1,000 cancellation fee.',
+    'No-Show / After Pickup: No refund applies after vehicle pickup.',
+    'Questions & Modifications: Call Vijay on 95976 83160 for rescheduling or booking assistance.',
   ],
   documentsAndDeposit: [
     'Original Driving Licence & Original Aadhaar Card: Both originals are mandatory at vehicle delivery (foreign nationals must present a valid International Driving Permit + original Passport).',
@@ -389,9 +389,9 @@ export const FAQ_ITEMS = [
       'Both Original Driving Licence & Original Aadhaar Card are mandatory (foreign nationals must present a valid International Driving Permit + original Passport), plus Original Ration Card OR Original Passport, and an offline refundable security deposit of either ₹10,000 or a two-wheeler with original RC held safely until post-trip inspection.',
   },
   {
-    question: 'How is the 24-hour rental period and 300 km limit calculated?',
+    question: 'How are the Half-Day (12 hr) and Full-Day (24 hr) packages calculated?',
     answer:
-      'Each standard rental period is 24 hours and includes 300 kms. After 300 kms, per-km charges are: Magnite ₹6/km, Fronx ₹7/km, Baleno ₹8/km, Dzire ₹8/km, Triber ₹7/km, Ertiga ₹8/km, and Bolero ₹8/km.',
+      'Half Day is 12 hours with 100 kms included, priced at 60% of the car’s 24-hour base rate. Full Day (Daily) is 24 hours with 300 kms included. Beyond the included allowance, per-km charges are: Magnite ₹6/km, Fronx ₹7/km, Baleno ₹8/km, Dzire ₹8/km, Triber ₹7/km, Ertiga ₹8/km, and Bolero ₹8/km.',
   },
   {
     question: 'What mileage can I expect from each car model?',
@@ -404,9 +404,9 @@ export const FAQ_ITEMS = [
       'No. Full payment is required for pre-booking and the complete trip amount is due before vehicle delivery. Partial advance payments are not accepted.',
   },
   {
-    question: 'What is the cancellation and refund policy?',
+    question: 'What is the payment and cancellation policy?',
     answer:
-      'For cancellations more than 24 hours prior to pickup, a flat ₹500 cancellation fee is deducted from the base rental fare. For cancellations within 24 hours of pickup, a flat ₹1,000 cancellation fee is deducted from the base rental fare. The 2.36% online payment gateway processing fee is non-refundable, and there is no refund for no-shows or cancellations after pickup. Approved refunds are processed within 5–7 working days via Razorpay. Call Vijay on 95976 83160 for assistance.',
+      'Bookings are confirmed with Pay at Pickup — zero online payment or gateway fees. Pay the full trip rental fare via Cash, UPI, or Card directly at vehicle delivery. For cancellations more than 24 hours prior to pickup, please notify us early (flat ₹500 cancellation fee); within 24 hours of pickup, a flat ₹1,000 cancellation fee applies. Call Vijay on 95976 83160 for assistance.',
   },
   {
     question: 'How are FASTag toll charges handled?',

@@ -225,10 +225,7 @@ export interface ServerEnquiryCreateInput {
   source: EnquirySource;
   paymentStatus: PaymentStatus;
   rentAmount?: number;
-  platformFeeAmount?: number;
   totalPaidAmount?: number;
-  razorpayOrderId?: string;
-  razorpayPaymentId?: string;
 }
 
 export async function createEnquiryInFirestore(
@@ -261,17 +258,8 @@ export async function createEnquiryInFirestore(
   if (typeof input.rentAmount === 'number') {
     fields.rentAmount = encodeValue(Math.round(input.rentAmount));
   }
-  if (typeof input.platformFeeAmount === 'number') {
-    fields.platformFeeAmount = encodeValue(Math.round(input.platformFeeAmount));
-  }
   if (typeof input.totalPaidAmount === 'number') {
     fields.totalPaidAmount = encodeValue(Math.round(input.totalPaidAmount));
-  }
-  if (input.razorpayOrderId) {
-    fields.razorpayOrderId = encodeValue(input.razorpayOrderId);
-  }
-  if (input.razorpayPaymentId) {
-    fields.razorpayPaymentId = encodeValue(input.razorpayPaymentId);
   }
 
   const writes: Array<Record<string, unknown>> = [
@@ -287,46 +275,6 @@ export async function createEnquiryInFirestore(
       ],
     },
   ];
-
-  if (
-    input.status === 'confirmed' &&
-    input.paymentStatus === 'paid' &&
-    input.razorpayOrderId &&
-    input.razorpayPaymentId
-  ) {
-    const slotDocName = `${dbPath}/documents/bookingSlots/${encodeURIComponent(input.docId)}`;
-    const resolvedVehicleId =
-      (input.vehicleId || '').trim() ||
-      input.vehiclePreference
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '')
-        .slice(0, 80) ||
-      'vehicle';
-
-    const slotFields: Record<string, FirestoreValue> = {
-      vehicleId: encodeValue(resolvedVehicleId.slice(0, 128)),
-      vehicleLabel: encodeValue(input.vehiclePreference.slice(0, 100)),
-      pickupDateTime: encodeValue(input.pickupDateTime.slice(0, 40)),
-      dropoffDateTime: encodeValue(input.dropoffDateTime.slice(0, 40)),
-      status: encodeValue('active'),
-      referenceCode: encodeValue(input.referenceCode.slice(0, 24)),
-      razorpayOrderId: encodeValue(input.razorpayOrderId.slice(0, 60)),
-      razorpayPaymentId: encodeValue(input.razorpayPaymentId.slice(0, 60)),
-    };
-
-    writes.push({
-      update: {
-        name: slotDocName,
-        fields: slotFields,
-      },
-      currentDocument: { exists: false },
-      updateTransforms: [
-        { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
-        { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
-      ],
-    });
-  }
 
   try {
     const res = await fetch(commitUrl, {

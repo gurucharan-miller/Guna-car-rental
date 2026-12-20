@@ -1,10 +1,16 @@
-import React, { useRef, useState } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import React, { useRef } from 'react';
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
 import { ArrowDown, ArrowUpRight, Car, Gauge, IndianRupee, MapPin } from 'lucide-react';
-import { FLEET_IMAGE_PRESETS } from '../data/fleetPresets';
+import type { VehicleRecord } from '../types/rental';
 import { AnimatedCounter, CHOREO_EASE, useIsDesktop } from './ScrollReveal';
 
 interface HeroShowcaseProps {
+  vehicles?: VehicleRecord[];
   onScrollToSearch: () => void;
   onNavigateToRates?: () => void;
 }
@@ -36,13 +42,13 @@ const HERO_HIGHLIGHTS = [
   },
 ] as const;
 
-const STUDIO_CAR_SRC = FLEET_IMAGE_PRESETS[0]?.url || '';
+const HERO_SHOWCASE_VIDEO_URL =
+  'https://res.cloudinary.com/xcv3pomp/video/upload/q_auto,f_auto/v1797777577/Untitled_Scene_12-20_14_32_16_20261220200809.mp4';
 
 /**
- * Seamless matte pitch-obsidian (#050403) automotive studio Hero:
- * - Zero hard image cutoffs or blurry bottom bars
- * - Diagonal burnt-orange (#F2741F) & faint yellow-gold (#F5D01A) studio rim lighting
- *   matched directly to the official GUNA Rent A Car logo
+ * Full-bleed matte pitch-obsidian (#070707) automotive studio Hero:
+ * - Full-bleed auto-playing Cloudinary fleet showcase video behind text & CTAs
+ * - Smooth borderless dark gradient overlays keeping left typography crisp
  * - Preloader-synchronized pure GPU clip-mask intro (transform & opacity only)
  * - Desktop-gated 60fps scroll-driven parallax via motion/react useScroll + useTransform
  * - Minimal glassmorphic bottom Trust & Quick-Stats strip with tabular-nums counters
@@ -52,7 +58,6 @@ export function HeroShowcase({
   onNavigateToRates,
 }: HeroShowcaseProps) {
   const heroRef = useRef<HTMLElement | null>(null);
-  const [studioImgFailed, setStudioImgFailed] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useIsDesktop();
   const enableParallax = isDesktop && !prefersReducedMotion;
@@ -70,10 +75,6 @@ export function HeroShowcase({
   const contentScale = useTransform(scrollYProgress, [0, 1], [1, enableParallax ? 0.965 : 1]);
   const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, enableParallax ? 0.25 : 1]);
 
-  const stageY = useTransform(scrollYProgress, [0, 1], [0, enableParallax ? -24 : 0]);
-  const stageScale = useTransform(scrollYProgress, [0, 1], [1, enableParallax ? 1.05 : 1]);
-  const beamY = useTransform(scrollYProgress, [0, 1], [0, enableParallax ? -36 : 0]);
-  const beamOpacity = useTransform(scrollYProgress, [0, 0.9], [0.9, enableParallax ? 0.42 : 0.9]);
   const trustOpacity = useTransform(scrollYProgress, [0, 0.78], [1, enableParallax ? 0.18 : 1]);
   const trustY = useTransform(scrollYProgress, [0, 1], [0, enableParallax ? -16 : 0]);
 
@@ -81,34 +82,34 @@ export function HeroShowcase({
     <section
       ref={heroRef}
       data-nav-theme="dark"
-      className="relative w-full min-h-[92vh] lg:min-h-screen bg-[#050403] text-[#FFFFFF] overflow-x-clip overflow-y-hidden flex flex-col justify-between"
+      className="relative w-full min-h-[85vh] lg:min-h-screen bg-[#070707] text-[#FFFFFF] overflow-hidden flex flex-col justify-between"
     >
-      {/* Seamless Pitch-Obsidian Studio Lighting Layer */}
-      <div aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden">
-        {/* Diagonal burnt-orange (#F2741F) & yellow-gold (#F5D01A) studio rim light */}
-        <motion.div
-          style={{ y: beamY, opacity: beamOpacity }}
-          initial={{ opacity: 0, x: 28, y: -20 }}
-          animate={{ opacity: 0.9, x: 0, y: 0 }}
-          transition={{ duration: 0.95, delay: introBaseDelay * 0.6, ease: CHOREO_EASE }}
-          className="hero-rim-beam-primary absolute -top-32 -right-28 w-[72vw] max-w-[920px] h-[78vh] mix-blend-screen"
-        />
+      {/* Full-Bleed Background Cloudinary Fleet Showcase Video */}
+      <video
+        src={HERO_SHOWCASE_VIDEO_URL}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-center scale-[1.06] pointer-events-none z-0"
+      />
 
-        {/* Subtle warm-gold overhead showroom wash */}
-        <motion.div
-          style={{ y: beamY }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: introBaseDelay * 0.7, ease: CHOREO_EASE }}
-          className="hero-rim-beam-gold absolute inset-0"
-        />
-
-        {/* Ultra-fine automotive studio horizon hairline behind the right car stage */}
+      {/* Smooth Borderless Dark Gradient Overlays for Crisp Text Readability */}
+      <div aria-hidden="true" className="absolute inset-0 z-[1] pointer-events-none">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#070707]/90 via-[#070707]/45 to-transparent" />
         <div
-          className="absolute inset-x-0 top-[56%] h-px opacity-35"
+          className="absolute inset-x-0 top-0 h-32"
+          style={{
+            background: 'linear-gradient(to bottom, rgba(7,7,7,0.82) 0%, rgba(7,7,7,0) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-44"
           style={{
             background:
-              'linear-gradient(90deg, transparent 5%, rgba(242,116,31,0.28) 38%, rgba(245,208,26,0.45) 68%, rgba(242,116,31,0.22) 86%, transparent 100%)',
+              'linear-gradient(to top, #070707 0%, rgba(7,7,7,0.68) 46%, rgba(7,7,7,0) 100%)',
           }}
         />
       </div>
@@ -116,14 +117,12 @@ export function HeroShowcase({
       {/* Top Spacer for Fixed Adaptive Navbar */}
       <div className="h-24 sm:h-28 shrink-0" aria-hidden="true" />
 
-      {/* Main Split Studio Stage: Left Logo-Matched Typography + Right Feathered Dark-Studio Visual */}
+      {/* Main Content Layer: Crisp Left-Aligned Typography & Pill CTAs Over Full-Bleed Video */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 my-auto py-8 lg:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-6 items-center">
-          {/* Left Column: Crisp Logo-Matched Headline & High-Contrast Pill CTAs */}
-          <motion.div
-            style={{ y: contentY, scale: contentScale, opacity: contentOpacity }}
-            className="lg:col-span-7 relative z-10"
-          >
+        <motion.div
+          style={{ y: contentY, scale: contentScale, opacity: contentOpacity }}
+          className="max-w-2xl relative z-10"
+        >
             {/* Burnt-Orange (#F2741F) & Yellow-Gold (#F5D01A) Micro-Badge Accent */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
@@ -228,90 +227,7 @@ export function HeroShowcase({
                 View 24-Hr Rates
               </motion.a>
             </motion.div>
-          </motion.div>
-
-          {/* Right Column: Seamless 4-Sided Feathered Dark-Studio Car Stage + Glowing Roofline Arc */}
-          <motion.div
-            style={{ y: stageY, scale: stageScale }}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.84, delay: introBaseDelay + 0.08, ease: CHOREO_EASE }}
-            className="lg:col-span-5 relative flex items-center justify-center"
-          >
-            <div className="relative w-full max-w-[540px] aspect-[16/11] flex items-center justify-center">
-              {/* Soft studio rim halo behind the vehicle — blends cleanly into #050403 */}
-              <div
-                aria-hidden="true"
-                className="absolute inset-4 rounded-full blur-3xl opacity-75"
-                style={{
-                  background:
-                    'radial-gradient(ellipse 68% 54% at 54% 48%, rgba(242,116,31,0.3) 0%, rgba(245,208,26,0.1) 36%, rgba(5,4,3,0) 76%)',
-                }}
-              />
-
-              {/* Sleek Glowing Automotive Roofline Light Trail echoing the official GUNA logo */}
-              <svg
-                viewBox="0 0 560 220"
-                fill="none"
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-4 inset-x-0 w-full h-auto z-20 opacity-90"
-              >
-                <defs>
-                  <linearGradient id="gunaHeroRoofGlow" x1="18" y1="120" x2="538" y2="90" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-                    <stop offset="22%" stopColor="#FFFFFF" stopOpacity="0.95" />
-                    <stop offset="58%" stopColor="#F5D01A" stopOpacity="0.88" />
-                    <stop offset="82%" stopColor="#F2741F" stopOpacity="0.92" />
-                    <stop offset="100%" stopColor="#F2741F" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <motion.path
-                  d="M28 134 C82 96, 168 48, 282 44 C354 42, 412 66, 464 88 C494 100, 520 108, 542 118"
-                  stroke="url(#gunaHeroRoofGlow)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  initial={{ pathLength: 0, opacity: 0 }}
-                  animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 1.1, delay: introBaseDelay + 0.14, ease: CHOREO_EASE }}
-                />
-              </svg>
-
-              {/* Feathered Dark-Studio Car Visual */}
-              {!studioImgFailed && STUDIO_CAR_SRC && (
-                <div className="relative z-10 w-full h-full hero-studio-car-mask overflow-hidden">
-                  <img
-                    src={STUDIO_CAR_SRC}
-                    alt="GUNA Rent A Car self-drive SUV studio showcase in Tiruchirappalli"
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="async"
-                    onError={() => setStudioImgFailed(true)}
-                    className="w-full h-full object-cover object-center scale-[1.04] brightness-[0.88] contrast-[1.12] saturate-[0.95] select-none pointer-events-none"
-                  />
-                  {/* Extra inner obsidian edge vignette guaranteeing 100% seamless blend */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 68% 64% at 54% 52%, transparent 38%, rgba(5,4,3,0.68) 76%, #050403 100%)',
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Subtle Studio Floor Reflection Hairline */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-4 inset-x-10 h-px"
-                style={{
-                  background:
-                    'linear-gradient(90deg, transparent 0%, rgba(242,116,31,0.65) 35%, rgba(245,208,26,0.75) 55%, rgba(242,116,31,0.45) 75%, transparent 100%)',
-                }}
-              />
-            </div>
-          </motion.div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Minimal Glassmorphic Bottom Trust & Quick-Stats Strip + Subtle Animated Scroll Indicator */}

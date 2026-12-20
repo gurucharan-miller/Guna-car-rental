@@ -20,8 +20,6 @@ interface SavedEnquiryCardData {
   vehicleLabel: string;
   packageSummary: string;
   estimatedTotal: number;
-  platformFeeAmount: number;
-  totalPayableOnline: number;
   includedKm: number;
   pickupDateTime: string;
   dropoffDateTime: string;
@@ -287,8 +285,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                         <strong className="text-[#FFB86C]">
                           {formatINR(msg.savedEnquiry.estimatedTotal)}
                         </strong>{' '}
-                        · Online with fee: {formatINR(msg.savedEnquiry.totalPayableOnline)} ·{' '}
-                        {msg.savedEnquiry.includedKm} km
+                        (Pay at Pickup) · {msg.savedEnquiry.includedKm} km
                       </p>
                       <div className="pt-1 flex flex-wrap items-center gap-2">
                         {onGoToBooking && (
@@ -300,7 +297,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                             }}
                             className="btn-amber-pill px-3 py-1 text-[11px] font-semibold cursor-pointer"
                           >
-                            Pay Online Now
+                            Complete Booking
                           </button>
                         )}
                         <a

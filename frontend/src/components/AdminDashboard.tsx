@@ -91,6 +91,7 @@ import type {
   VehicleRecord,
 } from '../types/rental';
 import {
+  calculateHalfDayRate,
   evaluateVehicleAvailability,
   formatFriendlyDateTime,
   formatINR,
@@ -233,10 +234,8 @@ function buildAdminWhatsAppCustomerUrl(item: CustomerEnquiryRecord): string | nu
 
   const isPaid = item.paymentStatus === 'paid';
   const paymentSummary = isPaid
-    ? `${formatINR(item.totalPaidAmount ?? item.estimatedTotal)} · PAID${
-        item.razorpayPaymentId ? ` (Razorpay ID: ${item.razorpayPaymentId})` : ''
-      }`
-    : `${formatINR(item.rentAmount ?? item.estimatedTotal)} · PENDING`;
+    ? `${formatINR(item.totalPaidAmount ?? item.estimatedTotal)} · PAID`
+    : `${formatINR(item.rentAmount ?? item.estimatedTotal)} · PAY AT PICKUP`;
 
   const lines = [
     '*GUNA RENT A CAR — BOOKING RECEIPT*',
@@ -348,12 +347,6 @@ export function AdminDashboard({
   const [availabilityDraftAfter, setAvailabilityDraftAfter] = useState('');
   const [availabilityDraftNote, setAvailabilityDraftNote] = useState('');
   const [savingAvailabilityId, setSavingAvailabilityId] = useState<string | null>(null);
-
-  // Admin live Razorpay payment verification state
-  const [verifyingPaymentId, setVerifyingPaymentId] = useState<string | null>(null);
-  const [verifiedPaymentInfo, setVerifiedPaymentInfo] = useState<
-    Record<string, { status: string; amountRupees: number; method: string; error?: string }>
-  >({});
 
   const formCardRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1392,60 +1385,6 @@ export function AdminDashboard({
       }
     } finally {
       setSavingAvailabilityId(null);
-    }
-  }
-
-  async function handleVerifyRazorpayPayment(paymentId: string) {
-    if (!user || !paymentId) return;
-    setVerifyingPaymentId(paymentId);
-    try {
-      const idToken = await user.getIdToken();
-      const res = await fetch(apiUrl('/api/admin/verify-razorpay-payment'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({ paymentId }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        status?: string;
-        amountRupees?: number;
-        method?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.status) {
-        setVerifiedPaymentInfo((prev) => ({
-          ...prev,
-          [paymentId]: {
-            status: 'unverified',
-            amountRupees: 0,
-            method: '',
-            error: data.error || 'Could not verify payment with Razorpay.',
-          },
-        }));
-      } else {
-        setVerifiedPaymentInfo((prev) => ({
-          ...prev,
-          [paymentId]: {
-            status: data.status!,
-            amountRupees: data.amountRupees || 0,
-            method: data.method || 'online',
-          },
-        }));
-      }
-    } catch {
-      setVerifiedPaymentInfo((prev) => ({
-        ...prev,
-        [paymentId]: {
-          status: 'unverified',
-          amountRupees: 0,
-          method: '',
-          error: 'Network error while verifying with Razorpay.',
-        },
-      }));
-    } finally {
-      setVerifyingPaymentId(null);
     }
   }
 
@@ -2571,8 +2510,10 @@ export function AdminDashboard({
                                 {vehicle.make} {vehicle.model}
                               </h3>
                               <p className="text-xs text-[#FFB86C] font-mono tabular-nums mt-0.5">
-                                {formatINR(vehicle.ratePer24Hours)}/24h · {vehicle.mileageMinKmpl}–
-                                {vehicle.mileageMaxKmpl} km/L · ₹{vehicle.excessKmRate}/km
+                                {formatINR(vehicle.ratePer24Hours)}/24h · Half Day:{' '}
+                                {formatINR(calculateHalfDayRate(vehicle.ratePer24Hours))}/12h ·{' '}
+                                {vehicle.mileageMinKmpl}–{vehicle.mileageMaxKmpl} km/L · ₹
+                                {vehicle.excessKmRate}/km
                               </p>
                               <p className="text-xs text-[#A89E96] mt-1">
                                 Seats:{' '}
@@ -2944,6 +2885,10 @@ export function AdminDashboard({
                       }
                       className="obsidian-input w-full h-10 px-3 text-sm font-mono tabular-nums rounded-xl"
                     />
+                    <p className="mt-1 text-[11px] text-[#FFB86C] font-mono tabular-nums">
+                      Half Day (12 hrs • 100 km):{' '}
+                      {formatINR(calculateHalfDayRate(Number(formState.ratePer24Hours) || 0))} (60%)
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#E7DED4] mb-1">
@@ -3615,51 +3560,14 @@ export function AdminDashboard({
                               )
                             </p>
 
-                            {item.paymentStatus === 'paid' && item.razorpayPaymentId && (
-                              <div className="mt-2 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <p className="text-emerald-200 font-medium tabular-nums">
-                                    Razorpay Paid{' '}
-                                    <strong className="text-[#FAF7F2]">
-                                      {formatINR(item.totalPaidAmount ?? item.estimatedTotal)}
-                                    </strong>{' '}
-                                    (Manager Rent:{' '}
-                                    <strong className="text-[#FFB86C]">
-                                      {formatINR(item.rentAmount ?? item.estimatedTotal)}
-                                    </strong>{' '}
-                                    + Customer Fee:{' '}
-                                    {formatINR(item.platformFeeAmount ?? 0)})
-                                  </p>
-                                  <button
-                                    type="button"
-                                    disabled={verifyingPaymentId === item.razorpayPaymentId}
-                                    onClick={() =>
-                                      void handleVerifyRazorpayPayment(item.razorpayPaymentId!)
-                                    }
-                                    className="px-3 py-1 text-[11px] font-semibold text-emerald-100 bg-emerald-600/40 hover:bg-emerald-600/60 rounded-full cursor-pointer"
-                                  >
-                                    {verifyingPaymentId === item.razorpayPaymentId
-                                      ? 'Checking Razorpay...'
-                                      : 'Verify on Razorpay'}
-                                  </button>
-                                </div>
-                                <p className="font-mono text-[11px] text-[#C9BEB2]">
-                                  Payment ID: {item.razorpayPaymentId}
-                                  {item.razorpayOrderId ? ` · Order: ${item.razorpayOrderId}` : ''}
+                            {item.paymentStatus === 'paid' && (
+                              <div className="mt-2 bg-emerald-500/10 border border-emerald-400/25 rounded-2xl px-3.5 py-2 text-xs">
+                                <p className="text-emerald-200 font-medium tabular-nums">
+                                  Paid{' '}
+                                  <strong className="text-[#FAF7F2]">
+                                    {formatINR(item.totalPaidAmount ?? item.estimatedTotal)}
+                                  </strong>
                                 </p>
-                                {verifiedPaymentInfo[item.razorpayPaymentId] && (
-                                  <p
-                                    className={`text-[11px] font-semibold ${
-                                      verifiedPaymentInfo[item.razorpayPaymentId].error
-                                        ? 'text-amber-300'
-                                        : 'text-emerald-300'
-                                    }`}
-                                  >
-                                    {verifiedPaymentInfo[item.razorpayPaymentId].error
-                                      ? verifiedPaymentInfo[item.razorpayPaymentId].error
-                                      : `Razorpay Live Status: ${verifiedPaymentInfo[item.razorpayPaymentId].status.toUpperCase()} · ${formatINR(verifiedPaymentInfo[item.razorpayPaymentId].amountRupees)} via ${verifiedPaymentInfo[item.razorpayPaymentId].method}`}
-                                  </p>
-                                )}
                               </div>
                             )}
 
