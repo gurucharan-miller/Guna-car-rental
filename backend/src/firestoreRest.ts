@@ -295,3 +295,184 @@ export async function createEnquiryInFirestore(
     };
   }
 }
+
+export interface CustomerBookingItem {
+  referenceCode: string;
+  vehicleLabel: string;
+  packageSummary: string;
+  includedKm: number;
+  pickupLocation: string;
+  pickupDateTime: string;
+  dropoffDateTime: string;
+  estimatedTotal: number;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  notes: string;
+  createdAt?: string;
+}
+
+function mapEnquiryStatusToCustomerStatus(
+  rawStatus: string,
+): 'pending' | 'confirmed' | 'completed' | 'cancelled' {
+  const s = rawStatus.toLowerCase();
+  if (s === 'cancelled') return 'cancelled';
+  if (s === 'completed') return 'completed';
+  if (s === 'confirmed' || s === 'contacted') return 'confirmed';
+  return 'pending';
+}
+
+function extractPackageSummaryFromNotes(notes: string, estimatedHours: number, includedKm: number): string {
+  const match = notes.match(/Package:\s*[^()]*\(([^,)]+)/i);
+  if (match && match[1]) {
+    return match[1].trim();
+  }
+  if (/half\s*day/i.test(notes)) {
+    return 'Half Day (12 hrs • 100 km)';
+  }
+  if (estimatedHours >= 30 * 24) return `${Math.round(estimatedHours / 24)} Day Monthly Package`;
+  if (estimatedHours >= 7 * 24) return `${Math.round(estimatedHours / 24)} Day Weekly Package`;
+  return `${Math.max(1, Math.round(estimatedHours / 24))} × 24 hr Daily Package (${includedKm} km)`;
+}
+
+function extractDisplayIncludedKm(notes: string, storedKm: number): number {
+  if (/half\s*day/i.test(notes) || /100\s*km/i.test(notes)) return 100;
+  return storedKm;
+}
+
+function extractUserNotes(rawNotes: string): string {
+  const segments = String(rawNotes || '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s &&
+        !/^payment method:/i.test(s) &&
+        !/^package:/i.test(s) &&
+        !/^seater:/i.test(s) &&
+        !/^ai bot enquiry/i.test(s),
+    );
+  return segments.join(' · ');
+}
+
+let cachedAdminDb: import('firebase-admin/firestore').Firestore | null | undefined;
+let warnedMissingAdminCreds = false;
+
+async function getFirebaseAdminFirestore(
+  cfg: ServerFirebaseConfig,
+): Promise<import('firebase-admin/firestore').Firestore | null> {
+  if (cachedAdminDb !== undefined) return cachedAdminDb;
+
+  const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!rawJson) {
+    if (!warnedMissingAdminCreds) {
+      warnedMissingAdminCreds = true;
+      console.warn(
+        '[firebase-admin] FIREBASE_SERVICE_ACCOUNT_JSON is not set; /api/my-bookings will return configured:false and rely on the per-email browser cache until set.',
+      );
+    }
+    cachedAdminDb = null;
+    return null;
+  }
+
+  try {
+    const serviceAccount = JSON.parse(rawJson) as Record<string, unknown>;
+    const { cert, getApp, getApps, initializeApp } = await import('firebase-admin/app');
+    const { getFirestore } = await import('firebase-admin/firestore');
+
+    const app = getApps().length
+      ? getApp()
+      : initializeApp({
+          credential: cert(serviceAccount as unknown as import('firebase-admin/app').ServiceAccount),
+          projectId: String(serviceAccount.project_id || cfg.projectId),
+        });
+
+    const dbId = cfg.firestoreDatabaseId;
+    cachedAdminDb =
+      dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
+    return cachedAdminDb;
+  } catch (err) {
+    console.warn(
+      '[firebase-admin] Failed to initialize Admin SDK (check FIREBASE_SERVICE_ACCOUNT_JSON):',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    cachedAdminDb = null;
+    return null;
+  }
+}
+
+export async function fetchCustomerEnquiriesByEmail(
+  cfg: ServerFirebaseConfig,
+  customerEmail: string,
+): Promise<{ configured: boolean; bookings: CustomerBookingItem[]; error?: string }> {
+  const normalizedEmail = customerEmail.trim().toLowerCase();
+  if (!normalizedEmail) {
+    return { configured: true, bookings: [] };
+  }
+
+  const db = await getFirebaseAdminFirestore(cfg);
+  if (!db) {
+    return { configured: false, bookings: [] };
+  }
+
+  try {
+    const snap = await db
+      .collection('enquiries')
+      .where('customerEmail', '==', normalizedEmail)
+      .limit(50)
+      .get();
+
+    const items: Array<CustomerBookingItem & { sortMs: number }> = [];
+    for (const doc of snap.docs) {
+      const data = doc.data() || {};
+      const notesRaw = String(data.notes || '');
+      const estHours = Number(data.estimatedHours || 24);
+      const storedKm = Number(data.includedKm || 300);
+      const createdAtVal = data.createdAt as
+        | { toMillis?: () => number; toDate?: () => Date }
+        | string
+        | undefined;
+      let sortMs = 0;
+      let createdAtIso: string | undefined;
+      if (createdAtVal && typeof createdAtVal === 'object' && typeof createdAtVal.toMillis === 'function') {
+        sortMs = createdAtVal.toMillis();
+        createdAtIso = new Date(sortMs).toISOString();
+      } else if (typeof createdAtVal === 'string' && !Number.isNaN(Date.parse(createdAtVal))) {
+        sortMs = Date.parse(createdAtVal);
+        createdAtIso = new Date(sortMs).toISOString();
+      } else if (typeof data.pickupDateTime === 'string' && !Number.isNaN(Date.parse(data.pickupDateTime))) {
+        sortMs = Date.parse(data.pickupDateTime);
+      }
+
+      items.push({
+        referenceCode: String(data.referenceCode || doc.id),
+        vehicleLabel: String(data.vehiclePreference || 'Self-Drive Vehicle'),
+        packageSummary: extractPackageSummaryFromNotes(notesRaw, estHours, storedKm),
+        includedKm: extractDisplayIncludedKm(notesRaw, storedKm),
+        pickupLocation: String(data.pickupLocation || ''),
+        pickupDateTime: String(data.pickupDateTime || ''),
+        dropoffDateTime: String(data.dropoffDateTime || ''),
+        estimatedTotal: Number(data.rentAmount ?? data.estimatedTotal ?? 0),
+        status: mapEnquiryStatusToCustomerStatus(String(data.status || 'new')),
+        notes: extractUserNotes(notesRaw),
+        createdAt: createdAtIso,
+        sortMs,
+      });
+    }
+
+    items.sort((a, b) => b.sortMs - a.sortMs);
+    return {
+      configured: true,
+      bookings: items.map(({ sortMs: _ignore, ...rest }) => rest),
+    };
+  } catch (err) {
+    console.warn(
+      '[firebase-admin] fetchCustomerEnquiriesByEmail failed:',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    return {
+      configured: true,
+      bookings: [],
+      error: 'Unable to load bookings right now.',
+    };
+  }
+}
+

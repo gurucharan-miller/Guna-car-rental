@@ -58,6 +58,7 @@ import {
   RENT_PACKAGE_META,
   sanitizeText,
 } from '../utils/rental';
+import { saveCachedCustomerBooking } from '../utils/myBookingsCache';
 import { VehicleEditorialVisual } from './GunaBrandMark';
 import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
 
@@ -869,19 +870,43 @@ export function FleetSection({
         return;
       }
 
+      const resolvedVehicleLabel =
+        data.vehicleLabel || `${chosenVehicle.make} ${chosenVehicle.model}`;
+      const resolvedPackageSummary = data.packageSummary || estimate.packageSummary;
+      const resolvedRentAmount = data.rentAmount ?? estimate.estimatedTotal;
+      const resolvedIncludedKm = data.includedKm ?? estimate.includedKm;
+
       setSubmittedRef({
         referenceCode: data.referenceCode,
         customerName: check.cleanName,
-        vehicleLabel: data.vehicleLabel || `${chosenVehicle.make} ${chosenVehicle.model}`,
-        packageSummary: data.packageSummary || estimate.packageSummary,
-        rentAmount: data.rentAmount ?? estimate.estimatedTotal,
+        vehicleLabel: resolvedVehicleLabel,
+        packageSummary: resolvedPackageSummary,
+        rentAmount: resolvedRentAmount,
         paymentMethod: 'pay_at_pickup',
         paymentStatus: 'unpaid',
-        includedKm: data.includedKm ?? estimate.includedKm,
+        includedKm: resolvedIncludedKm,
         pickupLocation: activeCriteria.pickupLocation,
         pickupDateTime: activeCriteria.pickupDateTime,
         dropoffDateTime: activeCriteria.dropoffDateTime,
       });
+
+      const cacheEmail = currentUser?.email || check.cleanEmail;
+      if (cacheEmail) {
+        saveCachedCustomerBooking(cacheEmail, {
+          referenceCode: data.referenceCode,
+          vehicleLabel: resolvedVehicleLabel,
+          packageSummary: resolvedPackageSummary,
+          includedKm: resolvedIncludedKm,
+          pickupLocation: activeCriteria.pickupLocation,
+          pickupDateTime: activeCriteria.pickupDateTime,
+          dropoffDateTime: activeCriteria.dropoffDateTime,
+          estimatedTotal: resolvedRentAmount,
+          status: 'pending',
+          notes: notes.trim() || undefined,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
       setBookingStep(3);
       setTermsAccepted(false);
       setCustomerName(currentUser?.displayName || '');

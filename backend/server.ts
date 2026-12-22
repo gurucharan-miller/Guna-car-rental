@@ -26,12 +26,18 @@ import {
   issuePasswordResetOtp,
   normalizeEmail,
   sendBookingConfirmationEmail,
+  sendAdminBookingAlertEmail,
   sendPasswordResetOtpEmail,
   verifyPasswordResetOtp,
 } from './src/smtp.ts';
 import {
+  sendAdminBookingWhatsAppAlert,
+  sendCustomerBookingWhatsAppTemplate,
+} from './src/whatsapp.ts';
+import {
   createEnquiryInFirestore,
   fetchActiveBookingSlotsFromFirestore,
+  fetchCustomerEnquiriesByEmail,
   fetchPublishedVehiclesFromFirestore,
 } from './src/firestoreRest.ts';
 import {
@@ -1111,6 +1117,56 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     rentAmount: estimate.estimatedTotal,
   }).catch(() => {});
 
+  void sendAdminBookingAlertEmail({
+    dedupeKey: `admin-alert:${docId}`,
+    referenceCode,
+    paymentStatus: 'PENDING',
+    customerName,
+    customerPhone,
+    customerEmail,
+    vehicleLabel,
+    packageSummary: estimate.packageSummary,
+    pickupLocation,
+    pickupDateTime,
+    dropoffDateTime,
+    includedKm: estimate.includedKm,
+    rentAmount: estimate.estimatedTotal,
+    notes: rawNotes || undefined,
+    source: 'web',
+  }).catch(() => {});
+
+  void sendAdminBookingWhatsAppAlert({
+    referenceCode,
+    customerName,
+    customerPhone,
+    customerEmail,
+    vehicleLabel,
+    packageSummary: estimate.packageSummary,
+    includedKm: estimate.includedKm,
+    pickupLocation,
+    pickupDateTime,
+    dropoffDateTime,
+    rentAmount: estimate.estimatedTotal,
+    notes: rawNotes || undefined,
+    source: 'web',
+  }).catch(() => {});
+
+  void sendCustomerBookingWhatsAppTemplate({
+    referenceCode,
+    customerName,
+    customerPhone,
+    customerEmail,
+    vehicleLabel,
+    packageSummary: estimate.packageSummary,
+    includedKm: estimate.includedKm,
+    pickupLocation,
+    pickupDateTime,
+    dropoffDateTime,
+    rentAmount: estimate.estimatedTotal,
+    notes: rawNotes || undefined,
+    source: 'web',
+  }).catch(() => {});
+
   res.status(201).json({
     referenceCode,
     vehicleLabel,
@@ -1120,6 +1176,35 @@ app.post('/api/enquiries', async (req: Request, res: Response) => {
     paymentMethod: 'pay_at_pickup',
     paymentStatus: 'unpaid',
   });
+});
+
+// Authenticated customer bookings endpoint (scoped strictly to verified Firebase ID token email)
+app.get('/api/my-bookings', async (req: Request, res: Response) => {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Please sign in to view your bookings.' });
+    return;
+  }
+  const token = header.slice('Bearer '.length).trim();
+  const user = await verifyFirebaseIdToken(token);
+  if (!user || !user.email) {
+    res.status(401).json({ error: 'Your sign-in session expired. Please sign in again.' });
+    return;
+  }
+
+  try {
+    const result = await fetchCustomerEnquiriesByEmail(firebaseConfig, user.email);
+    res.json({
+      configured: result.configured,
+      bookings: result.bookings,
+    });
+  } catch (err) {
+    console.warn(
+      '[my-bookings] Failed to fetch customer bookings:',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    res.status(502).json({ error: 'Unable to load bookings right now.' });
+  }
 });
 
 // --- Floating AI Car-Availability & Auto-Enquiry Bot ---

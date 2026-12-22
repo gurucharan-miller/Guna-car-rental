@@ -31,8 +31,10 @@ import {
 import { CustomerAuthModal } from './components/CustomerAuthModal';
 import { FleetSection } from './components/FleetSection';
 import { FloatingAiAssistant } from './components/FloatingAiAssistant';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { GunaLogoMark } from './components/GunaBrandMark';
 import { HeroShowcase } from './components/HeroShowcase';
+import { MyBookingsPage } from './components/MyBookingsPage';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
 import {
@@ -60,12 +62,13 @@ const AdminDashboard = lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
 );
 
-type StorefrontPage = 'home' | 'cars' | 'rates';
+type StorefrontPage = 'home' | 'cars' | 'rates' | 'my-bookings';
 
 function getStorefrontPageFromPath(pathname: string): StorefrontPage {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (normalized === '/cars' || normalized === '/fleet') return 'cars';
   if (normalized === '/rates' || normalized === '/tariff') return 'rates';
+  if (normalized === '/my-bookings' || normalized === '/bookings') return 'my-bookings';
   return 'home';
 }
 
@@ -377,6 +380,8 @@ export default function App() {
       document.title = 'Book Self-Drive Cars in Trichy | GUNA Rent A Car';
     } else if (storefrontPage === 'rates') {
       document.title = 'Car Rental Rates in Trichy | GUNA Rent A Car';
+    } else if (storefrontPage === 'my-bookings') {
+      document.title = 'My Bookings | GUNA Rent A Car Trichy';
     } else {
       document.title = 'Self-Drive Car Rental in Trichy | GUNA Rent A Car';
     }
@@ -639,6 +644,30 @@ export default function App() {
             >
               Contact
             </a>
+            {customerUser && (
+              <a
+                href="/my-bookings"
+                onClick={(e) => handleInternalLinkClick(e, '/my-bookings')}
+                aria-current={storefrontPage === 'my-bookings' ? 'page' : undefined}
+                className={`relative py-1 transition-colors whitespace-nowrap shrink-0 ${
+                  storefrontPage === 'my-bookings'
+                    ? isLightNav
+                      ? 'text-[#D95B0E] font-semibold'
+                      : 'text-[#FFB86C] font-semibold'
+                    : isLightNav
+                      ? 'hover:text-[#D95B0E]'
+                      : 'hover:text-[#FFB86C]'
+                }`}
+              >
+                My Bookings
+                {storefrontPage === 'my-bookings' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#F2741F] to-[#F5D01A]"
+                  />
+                )}
+              </a>
+            )}
           </nav>
 
           {/* Zone 3: Customer auth control + Book Now CTA */}
@@ -784,6 +813,24 @@ export default function App() {
                 >
                   Contact
                 </a>
+                {customerUser && (
+                  <a
+                    href="/my-bookings"
+                    onClick={(e) => handleInternalLinkClick(e, '/my-bookings')}
+                    aria-current={storefrontPage === 'my-bookings' ? 'page' : undefined}
+                    className={`py-2 px-3 rounded-xl transition-colors ${
+                      storefrontPage === 'my-bookings'
+                        ? isLightNav
+                          ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                          : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                        : isLightNav
+                          ? 'hover:text-[#D95B0E]'
+                          : 'hover:text-[#FFB86C]'
+                    }`}
+                  >
+                    My Bookings
+                  </a>
+                )}
               </div>
               <div className="pt-2 border-t border-current/10 space-y-2.5">
                 {customerUser ? (
@@ -859,6 +906,12 @@ export default function App() {
             onCheckAvailability={handleCheckAvailabilityFromTariff}
             onBookNow={() => navigate('/cars')}
             isStandalonePage
+          />
+        ) : storefrontPage === 'my-bookings' ? (
+          <MyBookingsPage
+            currentUser={customerUser}
+            onOpenAuthModal={openAuthModal}
+            onBrowseCars={() => navigate('/cars')}
           />
         ) : (
           <>
@@ -1387,6 +1440,7 @@ export default function App() {
         </motion.div>
       </footer>
 
+      <FloatingWhatsAppButton />
       <FloatingAiAssistant onGoToBooking={() => navigate('/cars')} />
       <PolicyModal
         activePolicy={activePolicy}

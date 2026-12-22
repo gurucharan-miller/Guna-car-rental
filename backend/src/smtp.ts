@@ -301,10 +301,7 @@ export async function sendBookingConfirmationEmail(
   const hasValidCustomerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmailRaw);
 
   const toAddress = hasValidCustomerEmail ? customerEmailRaw : OFFICIAL_GUNA_EMAIL;
-  const ccAddress =
-    hasValidCustomerEmail && customerEmailRaw !== OFFICIAL_GUNA_EMAIL
-      ? OFFICIAL_GUNA_EMAIL
-      : undefined;
+  const ccAddress = undefined;
 
   const isPaid = booking.paymentStatus === 'PAID';
   const safeRef = escapeHtml(booking.referenceCode);
@@ -501,4 +498,129 @@ export async function sendBookingConfirmationEmail(
     return false;
   }
 }
+
+export interface AdminBookingAlertPayload extends BookingConfirmationEmailPayload {
+  notes?: string;
+  source?: 'web' | 'ai-bot';
+}
+
+/**
+ * Sends a dedicated Admin Booking Alert email strictly to gunaselfdrive@gmail.com
+ * containing all booking details including customer phone, email, package, rent, and notes.
+ * Strictly non-blocking & idempotent.
+ */
+export async function sendAdminBookingAlertEmail(
+  booking: AdminBookingAlertPayload,
+): Promise<boolean> {
+  if (!isSmtpConfigured()) {
+    return false;
+  }
+
+  const now = Date.now();
+  cleanupSentBookingEmails(now);
+
+  const dedupeKey = String(booking.dedupeKey || `admin-alert:${booking.referenceCode}`).trim();
+  if (dedupeKey) {
+    const existingTs = sentBookingEmails.get(dedupeKey);
+    if (existingTs && now - existingTs < BOOKING_EMAIL_DEDUPE_TTL_MS) {
+      return false;
+    }
+    sentBookingEmails.set(dedupeKey, now);
+  }
+
+  const safeRef = escapeHtml(booking.referenceCode);
+  const safeName = escapeHtml(booking.customerName);
+  const safePhone = escapeHtml(booking.customerPhone);
+  const safePhoneHref = encodeURIComponent(booking.customerPhone.replace(/[^\d+]/g, ''));
+  const safeEmail = escapeHtml(booking.customerEmail || 'Not provided');
+  const safeVehicle = escapeHtml(booking.vehicleLabel);
+  const safePackage = escapeHtml(booking.packageSummary || 'Standard Package');
+  const safeKm = Math.max(0, Math.round(booking.includedKm || 0)).toLocaleString('en-IN');
+  const safeLocation = escapeHtml(booking.pickupLocation);
+  const safePickup = escapeHtml(formatReadableDateTime(booking.pickupDateTime));
+  const safeReturn = escapeHtml(formatReadableDateTime(booking.dropoffDateTime));
+  const safeRent = escapeHtml(formatInrAmount(booking.rentAmount));
+  const safeNotes = escapeHtml(booking.notes?.trim() || 'None');
+  const safeSource = booking.source === 'ai-bot' ? 'AI Assistant' : 'Website Booking Form';
+
+  const subject = `[NEW BOOKING] ${booking.referenceCode} — ${booking.vehicleLabel} (${booking.customerName})`;
+
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;background:#0b0908;color:#faf7f2;border-radius:16px;overflow:hidden;border:1px solid #ff8a2b33;">
+      <div style="padding:20px 24px;background:linear-gradient(135deg,#1d120a 0%,#0b0908 100%);border-bottom:1px solid #ff8a2b2b;">
+        <p style="margin:0;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#ffb86c;font-weight:700;">GUNA Rent A Car · Admin Booking Alert</p>
+        <h1 style="margin:6px 0 0;font-size:20px;color:#faf7f2;">New Booking: ${safeRef}</h1>
+        <p style="margin:4px 0 0;font-size:12px;color:#a89e96;">Source: ${escapeHtml(safeSource)} · Payment: Pay at Pickup</p>
+      </div>
+      <div style="padding:20px 24px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;">
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;width:38%;">Booking Ref</td><td style="padding:8px 0;color:#ffb86c;font-weight:700;border-bottom:1px solid #ffffff12;font-family:monospace;">${safeRef}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Customer Name</td><td style="padding:8px 0;color:#faf7f2;font-weight:600;border-bottom:1px solid #ffffff12;">${safeName}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #ffffff12;"><a href="tel:${safePhoneHref}" style="color:#ff8a2b;text-decoration:none;font-weight:600;">${safePhone}</a></td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Email</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${booking.customerEmail ? `<a href="mailto:${safeEmail}" style="color:#ff8a2b;text-decoration:none;">${safeEmail}</a>` : safeEmail}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Vehicle</td><td style="padding:8px 0;color:#faf7f2;font-weight:600;border-bottom:1px solid #ffffff12;">${safeVehicle}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Package</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safePackage}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Included km</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safeKm} km</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Pickup</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safePickup}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Return</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safeReturn}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Pickup Hub</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safeLocation}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Estimated Rent</td><td style="padding:8px 0;color:#ffb86c;font-weight:700;font-size:15px;border-bottom:1px solid #ffffff12;">${safeRent} (Pay at Pickup)</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;vertical-align:top;">Notes</td><td style="padding:8px 0;color:#e7ded4;white-space:pre-wrap;">${safeNotes}</td></tr>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const text = [
+    `NEW BOOKING ALERT — GUNA RENT A CAR`,
+    `Booking Ref: ${booking.referenceCode}`,
+    `Source: ${safeSource}`,
+    `Customer: ${booking.customerName}`,
+    `Phone: ${booking.customerPhone}`,
+    `Email: ${booking.customerEmail || 'Not provided'}`,
+    `Vehicle: ${booking.vehicleLabel}`,
+    `Package: ${booking.packageSummary || 'Standard Package'}`,
+    `Included km: ${safeKm} km`,
+    `Pickup: ${formatReadableDateTime(booking.pickupDateTime)}`,
+    `Return: ${formatReadableDateTime(booking.dropoffDateTime)}`,
+    `Pickup Hub: ${booking.pickupLocation}`,
+    `Estimated Rent: ${formatInrAmount(booking.rentAmount)} (Pay at Pickup)`,
+    `Notes: ${booking.notes?.trim() || 'None'}`,
+  ].join('\n');
+
+  try {
+    const { smtpUser, smtpPass } = getSmtpCredentials();
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+
+    await transporter.sendMail({
+      from: `"GUNA Rent A Car Alerts" <${smtpUser}>`,
+      to: OFFICIAL_GUNA_EMAIL,
+      ...(booking.customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.customerEmail.trim())
+        ? { replyTo: booking.customerEmail.trim() }
+        : {}),
+      subject,
+      text,
+      html,
+    });
+    return true;
+  } catch (err) {
+    if (dedupeKey) {
+      sentBookingEmails.delete(dedupeKey);
+    }
+    console.warn(
+      '[smtp] Admin booking alert email failed (non-blocking):',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    return false;
+  }
+}
+
 
