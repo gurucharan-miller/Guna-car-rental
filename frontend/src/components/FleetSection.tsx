@@ -19,6 +19,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   Navigation,
   Phone,
   PhoneCall,
@@ -61,6 +62,38 @@ import {
 import { saveCachedCustomerBooking } from '../utils/myBookingsCache';
 import { VehicleEditorialVisual } from './GunaBrandMark';
 import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
+
+function buildCustomerWhatsAppReceiptUrl(receipt: {
+  referenceCode: string;
+  customerName: string;
+  customerPhone: string;
+  vehicleLabel: string;
+  packageSummary: string;
+  rentAmount: number;
+  pickupLocation: string;
+  pickupDateTime: string;
+  dropoffDateTime: string;
+}): string {
+  const formattedRent = Math.max(0, Math.round(receipt.rentAmount || 0)).toLocaleString('en-IN');
+  const lines = [
+    'Hi *GUNA Rent A Car*, I just booked a car on gunacars.com! 🚗',
+    '',
+    `🔖 *Booking Ref:* ${receipt.referenceCode}`,
+    `👤 *Name:* ${receipt.customerName}`,
+    `📞 *Phone:* ${receipt.customerPhone}`,
+    '',
+    `🚙 *Car:* ${receipt.vehicleLabel}`,
+    `📦 *Package:* ${receipt.packageSummary}`,
+    `📅 *Pickup:* ${formatFriendlyDateTime(receipt.pickupDateTime)}`,
+    `📅 *Return:* ${formatFriendlyDateTime(receipt.dropoffDateTime)}`,
+    `📍 *Hub:* ${receipt.pickupLocation}`,
+    '',
+    `💰 *Estimated Rent:* ₹${formattedRent} (Pay at Pickup)`,
+    '',
+    'Please confirm my booking. Thank you!',
+  ];
+  return `https://wa.me/919597683160?text=${encodeURIComponent(lines.join('\n'))}`;
+}
 
 interface FleetSectionProps {
   vehicles: VehicleRecord[];
@@ -299,6 +332,7 @@ export function FleetSection({
   const [submittedRef, setSubmittedRef] = useState<{
     referenceCode: string;
     customerName: string;
+    customerPhone: string;
     vehicleLabel: string;
     packageSummary: string;
     rentAmount: number;
@@ -817,6 +851,7 @@ export function FleetSection({
       setSubmittedRef({
         referenceCode: data.referenceCode,
         customerName: check.cleanName,
+        customerPhone: check.cleanPhone,
         vehicleLabel: resolvedVehicleLabel,
         packageSummary: resolvedPackageSummary,
         rentAmount: resolvedRentAmount,
@@ -1303,6 +1338,15 @@ export function FleetSection({
                     </div>
 
                     <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0">
+                      <a
+                        href={buildCustomerWhatsAppReceiptUrl(submittedRef)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+                      >
+                        <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Send Booking Details on WhatsApp</span>
+                      </a>
                       <a
                         href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
                         className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
