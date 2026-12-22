@@ -76,23 +76,26 @@ function buildCustomerWhatsAppReceiptUrl(receipt: {
 }): string {
   const formattedRent = Math.max(0, Math.round(receipt.rentAmount || 0)).toLocaleString('en-IN');
   const lines = [
-    'Hi *GUNA Rent A Car*, I just booked a car on gunacars.com! 🚗',
+    'Hi GUNA Rent A Car, I just booked a car on gunacars.com!',
+    '────────────────────',
+    'BOOKING DETAILS',
+    `• Booking Ref: ${receipt.referenceCode}`,
+    `• Name: ${receipt.customerName}`,
+    `• Phone: ${receipt.customerPhone}`,
     '',
-    `🔖 *Booking Ref:* ${receipt.referenceCode}`,
-    `👤 *Name:* ${receipt.customerName}`,
-    `📞 *Phone:* ${receipt.customerPhone}`,
+    'TRIP & VEHICLE',
+    `• Car: ${receipt.vehicleLabel}`,
+    `• Package: ${receipt.packageSummary}`,
+    `• Pickup: ${formatFriendlyDateTime(receipt.pickupDateTime)}`,
+    `• Return: ${formatFriendlyDateTime(receipt.dropoffDateTime)}`,
+    `• Hub: ${receipt.pickupLocation}`,
     '',
-    `🚙 *Car:* ${receipt.vehicleLabel}`,
-    `📦 *Package:* ${receipt.packageSummary}`,
-    `📅 *Pickup:* ${formatFriendlyDateTime(receipt.pickupDateTime)}`,
-    `📅 *Return:* ${formatFriendlyDateTime(receipt.dropoffDateTime)}`,
-    `📍 *Hub:* ${receipt.pickupLocation}`,
-    '',
-    `💰 *Estimated Rent:* ₹${formattedRent} (Pay at Pickup)`,
-    '',
+    'PAYMENT',
+    `• Estimated Rent: Rs. ${formattedRent} (Pay at Pickup)`,
+    '────────────────────',
     'Please confirm my booking. Thank you!',
   ];
-  return `https://wa.me/919597683160?text=${encodeURIComponent(lines.join('\n'))}`;
+  return `https://api.whatsapp.com/send?phone=919597683160&text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 interface FleetSectionProps {
