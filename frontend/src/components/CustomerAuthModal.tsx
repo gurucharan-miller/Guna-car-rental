@@ -12,8 +12,35 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { apiUrl } from '../lib/api';
 import { signInWithEmail, signInWithGoogle, signUpWithEmail } from '../lib/firebase';
 import { CHOREO_EASE } from './ScrollReveal';
+
+function notifyCustomerSignIn(
+  user: User,
+  signInMethod: 'Google' | 'Email',
+  fallbackName?: string,
+): void {
+  void user
+    .getIdToken()
+    .then((idToken) =>
+      fetch(apiUrl('/api/auth/signin-alert'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          signInMethod,
+          displayName: user.displayName || fallbackName || '',
+          phoneNumber: user.phoneNumber || '',
+        }),
+      }),
+    )
+    .catch(() => {
+      // Strictly non-blocking; never interrupt customer sign-in.
+    });
+}
 
 interface CustomerAuthModalProps {
   open: boolean;
@@ -87,6 +114,7 @@ export function CustomerAuthModal({
     setGoogleBusy(true);
     try {
       const result = await signInWithGoogle();
+      notifyCustomerSignIn(result.user, 'Google');
       onSuccess?.(result.user);
       onClose();
     } catch (error) {
@@ -123,6 +151,7 @@ export function CustomerAuthModal({
           ? await signUpWithEmail(cleanEmail, password, cleanName)
           : await signInWithEmail(cleanEmail, password);
       setPassword('');
+      notifyCustomerSignIn(credential.user, 'Email', cleanName || undefined);
       onSuccess?.(credential.user);
       onClose();
     } catch (error) {

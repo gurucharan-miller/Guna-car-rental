@@ -19,7 +19,6 @@ import {
   LogOut,
   Mail,
   MapPin,
-  MessageCircle,
   Navigation,
   Phone,
   PhoneCall,
@@ -50,6 +49,7 @@ import {
   calculateRentalEstimate,
   ENQUIRY_PHONE_REGEX,
   evaluateVehicleAvailability,
+  formatFriendlyDateTime,
   formatINR,
   getDefaultDateTimeRange,
   getFallbackStudioPhotoForVehicle,
@@ -61,68 +61,6 @@ import {
 import { saveCachedCustomerBooking } from '../utils/myBookingsCache';
 import { VehicleEditorialVisual } from './GunaBrandMark';
 import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
-
-function formatWhatsAppReceiptDateTime(dateTimeStr: string): string {
-  const parsed = Date.parse(dateTimeStr);
-  if (Number.isNaN(parsed)) {
-    return dateTimeStr.replace('T', ' at ');
-  }
-  const d = new Date(parsed);
-  const datePart = d.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-  const timePart = d.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
-  return `${datePart} at ${timePart}`;
-}
-
-function buildCustomerWhatsAppReceiptUrl(receipt: {
-  referenceCode: string;
-  customerName: string;
-  vehicleLabel: string;
-  packageSummary?: string;
-  rentAmount: number;
-  pickupLocation: string;
-  pickupDateTime: string;
-  dropoffDateTime: string;
-}): string {
-  const paymentSummary = `${formatINR(receipt.rentAmount)} · PAY AT PICKUP (Cash / UPI / Card)`;
-
-  const lines = [
-    '*GUNA RENT A CAR — BOOKING RECEIPT*',
-    '━━━━━━━━━━━━━━━━━━━━',
-    '',
-    `Hello *${receipt.customerName || 'Customer'}*, thank you for booking with us!`,
-    '',
-    `*Booking Ref:* ${receipt.referenceCode}`,
-    `*Vehicle:* ${receipt.vehicleLabel}`,
-    ...(receipt.packageSummary ? [`*Package:* ${receipt.packageSummary}`] : []),
-    `*Pickup:* ${formatWhatsAppReceiptDateTime(receipt.pickupDateTime)}`,
-    `*Return:* ${formatWhatsAppReceiptDateTime(receipt.dropoffDateTime)}`,
-    `*Hub:* ${receipt.pickupLocation}`,
-    '',
-    '*PAYMENT & DEPOSIT*',
-    `• *Rental Fare / Paid:* ${paymentSummary}`,
-    '• *Security Deposit:* ₹10,000 Refundable OR Two-Wheeler with Original RC (offline at pickup)',
-    '',
-    '*MANDATORY DOCUMENTS (NO CHEQUE LEAF)*',
-    '• Original Driving Licence + Original Aadhaar Card',
-    '• Original Ration Card OR Original Passport',
-    '',
-    '*FUEL POLICY*',
-    '• Full-to-Full (Provided full tank, return full tank)',
-    '',
-    '━━━━━━━━━━━━━━━━━━━━',
-    '*24/7 Support:* 95976 83160 / 98424 07150',
-  ];
-
-  return `https://wa.me/919597683160?text=${encodeURIComponent(lines.join('\n'))}`;
-}
 
 interface FleetSectionProps {
   vehicles: VehicleRecord[];
@@ -1341,60 +1279,95 @@ export function FleetSection({
                 transition={{ duration: 0.35, ease: CHOREO_EASE }}
                 className="max-w-3xl mx-auto light-bento border-emerald-500/45 rounded-3xl p-6 sm:p-8"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
-                  <div className="flex items-start gap-4">
-                    <CheckCircle2
-                      className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-xs font-semibold text-emerald-700">
-                        Booking Confirmed — Pay at Pickup · Ref {submittedRef.referenceCode}
-                      </p>
-                      <h3 className="text-xl font-bold text-[#0B0908] mt-1">
-                        Your booking is confirmed!
-                      </h3>
-                      <p className="text-sm text-[#4A433E] mt-2 max-w-xl leading-relaxed">
-                        Reserved{' '}
-                        <strong className="text-[#0B0908]">{submittedRef.vehicleLabel}</strong> (
-                        {submittedRef.packageSummary},{' '}
-                        {submittedRef.includedKm.toLocaleString('en-IN')} kms included). Pay{' '}
-                        <strong className="text-[#D95B0E]">
-                          {formatINR(submittedRef.rentAmount)}
-                        </strong>{' '}
-                        directly at the pickup hub (Cash, UPI, or Card). A
-                        confirmation email has been sent to your registered email address.
-                      </p>
-                      <p className="mt-2 font-mono text-xs text-emerald-700">
-                        Payment Method: Pay at Pickup · Status: Pending
-                      </p>
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                      <CheckCircle2
+                        className="w-7 h-7 text-emerald-600 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="text-xs font-semibold text-emerald-700 font-mono">
+                          Booking Confirmed — Pay at Pickup · Ref {submittedRef.referenceCode}
+                        </p>
+                        <h3 className="text-xl font-bold text-[#0B0908] mt-1">
+                          Your booking is confirmed!
+                        </h3>
+                        <p className="text-sm text-[#4A433E] mt-2 max-w-xl leading-relaxed">
+                          Your booking details have been automatically sent to our manager (
+                          <strong className="text-[#0B0908]">{BUSINESS_INFO.email}</strong>) and
+                          your registered email address. Pay directly at the pickup hub via Cash,
+                          UPI, or Card.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0">
+                      <a
+                        href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+                        className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
+                      >
+                        <PhoneCall className="w-4 h-4" aria-hidden="true" />
+                        <span>Call {BUSINESS_INFO.phones[0]}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleResetSearch}
+                        className="btn-light-pill px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
+                      >
+                        Search Another Car
+                      </button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap sm:flex-col gap-3 shrink-0">
-                    <a
-                      href={buildCustomerWhatsAppReceiptUrl(submittedRef)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
-                    >
-                      <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Share / Save Confirmation on WhatsApp</span>
-                    </a>
-                    <a
-                      href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                      className="btn-amber-pill inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
-                    >
-                      <PhoneCall className="w-4 h-4" aria-hidden="true" />
-                      <span>Call {BUSINESS_INFO.phones[0]}</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleResetSearch}
-                      className="btn-light-pill px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer"
-                    >
-                      Search Another Car
-                    </button>
-                  </div>
+
+                  {/* Clean Booking Summary Grid */}
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4 border-t border-black/[0.08] text-xs sm:text-sm">
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Booking Ref Code</dt>
+                      <dd className="font-mono font-bold text-[#0B0908] mt-0.5">
+                        {submittedRef.referenceCode}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Vehicle</dt>
+                      <dd className="font-semibold text-[#0B0908] mt-0.5">
+                        {submittedRef.vehicleLabel}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Package &amp; km</dt>
+                      <dd className="font-semibold text-[#0B0908] mt-0.5">
+                        {submittedRef.packageSummary} ·{' '}
+                        {submittedRef.includedKm.toLocaleString('en-IN')} km
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Pickup Date &amp; Time</dt>
+                      <dd className="font-semibold text-[#0B0908] mt-0.5">
+                        {formatFriendlyDateTime(submittedRef.pickupDateTime)}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Return Date &amp; Time</dt>
+                      <dd className="font-semibold text-[#0B0908] mt-0.5">
+                        {formatFriendlyDateTime(submittedRef.dropoffDateTime)}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FFF6EE] border border-[#F26B1D]/25 p-3.5">
+                      <dt className="text-[11px] font-medium text-[#9A4E1A]">
+                        Pay at Pickup Fare
+                      </dt>
+                      <dd className="font-mono font-bold text-[#D95B0E] mt-0.5">
+                        {formatINR(submittedRef.rentAmount)}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl bg-[#FAF8F5] border border-black/[0.07] p-3.5 sm:col-span-2 lg:col-span-3">
+                      <dt className="text-[11px] font-medium text-[#766D66]">Pickup Hub</dt>
+                      <dd className="font-medium text-[#0B0908] mt-0.5">
+                        {submittedRef.pickupLocation}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               </motion.div>
             ) : !hasSearched || !committedCriteria ? (

@@ -27,6 +27,7 @@ import {
   normalizeEmail,
   sendBookingConfirmationEmail,
   sendAdminBookingAlertEmail,
+  sendCustomerSignInAlertEmail,
   sendPasswordResetOtpEmail,
   verifyPasswordResetOtp,
 } from './src/smtp.ts';
@@ -1205,6 +1206,44 @@ app.get('/api/my-bookings', async (req: Request, res: Response) => {
     );
     res.status(502).json({ error: 'Unable to load bookings right now.' });
   }
+});
+
+// Active customer Sign-In / Sign-Up email alert (non-blocking, verified via Firebase ID token)
+app.post('/api/auth/signin-alert', async (req: Request, res: Response) => {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Missing Authorization bearer token.' });
+    return;
+  }
+  const token = header.slice('Bearer '.length).trim();
+  const user = await verifyFirebaseIdToken(token);
+  if (!user || !user.email) {
+    res.status(401).json({ error: 'Invalid authentication session.' });
+    return;
+  }
+
+  const body = (req.body || {}) as {
+    signInMethod?: unknown;
+    displayName?: unknown;
+    phoneNumber?: unknown;
+  };
+  const signInMethod: 'Google' | 'Email' =
+    body.signInMethod === 'Google' ? 'Google' : 'Email';
+  const safeName =
+    typeof body.displayName === 'string' ? sanitizeText(body.displayName, 100) : '';
+  const safePhone =
+    typeof body.phoneNumber === 'string' ? sanitizeText(body.phoneNumber, 24) : '';
+
+  void sendCustomerSignInAlertEmail({
+    uid: user.uid,
+    email: user.email,
+    name: safeName || undefined,
+    phone: safePhone || undefined,
+    signInMethod,
+    signedInAtIso: new Date().toISOString(),
+  }).catch(() => {});
+
+  res.status(202).json({ ok: true });
 });
 
 // --- Floating AI Car-Availability & Auto-Enquiry Bot ---

@@ -623,4 +623,132 @@ export async function sendAdminBookingAlertEmail(
   }
 }
 
+export interface CustomerSignInAlertPayload {
+  uid: string;
+  name?: string;
+  email: string;
+  phone?: string;
+  signInMethod: 'Google' | 'Email';
+  signedInAtIso?: string;
+}
 
+const SIGN_IN_ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per UID
+const sentSignInAlerts = new Map<string, number>();
+
+function cleanupSentSignInAlerts(now: number): void {
+  for (const [key, ts] of sentSignInAlerts.entries()) {
+    if (now - ts >= SIGN_IN_ALERT_COOLDOWN_MS) {
+      sentSignInAlerts.delete(key);
+    }
+  }
+}
+
+function formatIstDateTime(iso?: string): string {
+  const date = iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso) : new Date();
+  return `${date.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  })} IST`;
+}
+
+/**
+ * Sends a non-blocking Customer Sign-In Alert email strictly to gunaselfdrive@gmail.com
+ * with a 5-minute per-UID cooldown to prevent inbox spam.
+ */
+export async function sendCustomerSignInAlertEmail(
+  payload: CustomerSignInAlertPayload,
+): Promise<{ sent: boolean; reason?: string }> {
+  if (!isSmtpConfigured()) {
+    return { sent: false, reason: 'smtp_not_configured' };
+  }
+
+  const cleanUid = String(payload.uid || '').trim();
+  const cleanEmail = String(payload.email || '').trim();
+  if (!cleanUid || !cleanEmail) {
+    return { sent: false, reason: 'invalid_payload' };
+  }
+
+  const now = Date.now();
+  cleanupSentSignInAlerts(now);
+
+  const lastSent = sentSignInAlerts.get(cleanUid);
+  if (lastSent && now - lastSent < SIGN_IN_ALERT_COOLDOWN_MS) {
+    return { sent: false, reason: 'cooldown' };
+  }
+  sentSignInAlerts.set(cleanUid, now);
+
+  const displayName = (payload.name || '').trim() || cleanEmail.split('@')[0] || 'Customer';
+  const displayPhone = (payload.phone || '').trim() || 'Not provided';
+  const istTime = formatIstDateTime(payload.signedInAtIso);
+  const methodLabel = payload.signInMethod === 'Google' ? 'Google' : 'Email';
+
+  const safeName = escapeHtml(displayName);
+  const safeEmail = escapeHtml(cleanEmail);
+  const safePhone = escapeHtml(displayPhone);
+  const safeMethod = escapeHtml(methodLabel);
+  const safeTime = escapeHtml(istTime);
+
+  const subject = `[CUSTOMER SIGN-IN] ${displayName} (${methodLabel})`;
+
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;background:#0b0908;color:#faf7f2;border-radius:16px;overflow:hidden;border:1px solid #ff8a2b33;">
+      <div style="padding:18px 24px;background:linear-gradient(135deg,#1d120a 0%,#0b0908 100%);border-bottom:1px solid #ff8a2b2b;">
+        <p style="margin:0;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#ffb86c;font-weight:700;">GUNA Rent A Car · Sign-In Alert</p>
+        <h1 style="margin:6px 0 0;font-size:18px;color:#faf7f2;">Customer Signed In (${safeMethod})</h1>
+      </div>
+      <div style="padding:20px 24px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;">
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;width:36%;">Customer Name</td><td style="padding:8px 0;color:#faf7f2;font-weight:600;border-bottom:1px solid #ffffff12;">${safeName}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Email</td><td style="padding:8px 0;border-bottom:1px solid #ffffff12;"><a href="mailto:${safeEmail}" style="color:#ff8a2b;text-decoration:none;">${safeEmail}</a></td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Phone</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safePhone}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Sign-In Method</td><td style="padding:8px 0;color:#ffb86c;font-weight:600;border-bottom:1px solid #ffffff12;">${safeMethod}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;">Date &amp; Time (IST)</td><td style="padding:8px 0;color:#e7ded4;">${safeTime}</td></tr>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const text = [
+    'GUNA RENT A CAR — CUSTOMER SIGN-IN ALERT',
+    `Customer Name: ${displayName}`,
+    `Email: ${cleanEmail}`,
+    `Phone: ${displayPhone}`,
+    `Sign-In Method: ${methodLabel}`,
+    `Date & Time: ${istTime}`,
+  ].join('\n');
+
+  try {
+    const { smtpUser, smtpPass } = getSmtpCredentials();
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+
+    await transporter.sendMail({
+      from: `"GUNA Rent A Car Alerts" <${smtpUser}>`,
+      to: OFFICIAL_GUNA_EMAIL,
+      subject,
+      text,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    sentSignInAlerts.delete(cleanUid);
+    console.warn(
+      '[smtp] Customer sign-in alert email failed (non-blocking):',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    return { sent: false, reason: 'smtp_error' };
+  }
+}

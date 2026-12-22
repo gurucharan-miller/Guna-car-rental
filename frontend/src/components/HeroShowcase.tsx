@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   motion,
   useReducedMotion,
@@ -58,9 +58,17 @@ export function HeroShowcase({
   onNavigateToRates,
 }: HeroShowcaseProps) {
   const heroRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useIsDesktop();
   const enableParallax = isDesktop && !prefersReducedMotion;
+
+  useEffect(() => {
+    if (videoRef.current && videoRef.current.readyState >= 2) {
+      setVideoReady(true);
+    }
+  }, []);
 
   // Sync entrance reveal cleanly with BrandPreloader (~780ms fade start)
   const introBaseDelay = prefersReducedMotion ? 0 : 0.55;
@@ -86,15 +94,19 @@ export function HeroShowcase({
     >
       {/* Full-Bleed Background Cloudinary Fleet Showcase Video */}
       <video
+        ref={videoRef}
         src={HERO_SHOWCASE_VIDEO_URL}
-        poster="/assets/guna-hero-poster.png"
         autoPlay
         muted
         loop
         playsInline
-        preload="metadata"
+        preload="auto"
+        onCanPlay={() => setVideoReady(true)}
+        onPlaying={() => setVideoReady(true)}
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none z-0"
+        className={`absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none z-0 transition-opacity duration-500 ${
+          videoReady ? 'opacity-100' : 'opacity-0'
+        }`}
       />
 
       {/* Smooth Borderless Dark Gradient Overlays for Crisp Text Readability */}
