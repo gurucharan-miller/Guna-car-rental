@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { BadgeCheck, Camera, ExternalLink, MapPin, Quote, Star } from 'lucide-react';
 import {
@@ -6,9 +6,67 @@ import {
   GOOGLE_REVIEW_SUMMARY,
   HAPPY_CUSTOMER_PHOTOS,
 } from '../data/reviewsAndTrips';
+import { resolveBackendAssetUrl } from '../lib/api';
+import type { VehicleRecord } from '../types/rental';
+import { VehicleEditorialVisual } from './GunaBrandMark';
 import { CHOREO_EASE, MaskedReveal, SCROLL_VIEWPORT } from './ScrollReveal';
 
-export const CustomerReviewsSection: React.FC = () => {
+interface CustomerReviewsSectionProps {
+  vehicles: VehicleRecord[];
+}
+
+function isAiStudioPresetPath(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('/src/assets/images/premium_') ||
+    lower.includes('/src/assets/images/car_') ||
+    lower.includes('/src/assets/images/hero_')
+  );
+}
+
+function getUploadedPhotoForVehicle(vehicle: VehicleRecord | undefined): string {
+  if (!vehicle) return '';
+  if (vehicle.primaryPhotoUrl) {
+    const trimmed = vehicle.primaryPhotoUrl.trim();
+    if (trimmed && !isAiStudioPresetPath(trimmed)) {
+      return resolveBackendAssetUrl(trimmed);
+    }
+  }
+  if (Array.isArray(vehicle.photos) && vehicle.photos.length > 0) {
+    const ordered = [...vehicle.photos].sort(
+      (a, b) => Number(Boolean(b?.isPrimary)) - Number(Boolean(a?.isPrimary)),
+    );
+    for (const entry of ordered) {
+      const trimmed = typeof entry?.url === 'string' ? entry.url.trim() : '';
+      if (trimmed && !isAiStudioPresetPath(trimmed)) {
+        return resolveBackendAssetUrl(trimmed);
+      }
+    }
+  }
+  return '';
+}
+
+export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ vehicles }) => {
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
+
+  const deliveryCards = useMemo(() => {
+    return HAPPY_CUSTOMER_PHOTOS.map((slot) => {
+      const matchedVehicle = vehicles.find((v) => {
+        const hay = `${v.make} ${v.model}`.toLowerCase();
+        return hay.includes(slot.matchModel.toLowerCase());
+      });
+      const realPhotoUrl =
+        (slot.overridePhotoUrl && slot.overridePhotoUrl.trim()) ||
+        getUploadedPhotoForVehicle(matchedVehicle);
+
+      return {
+        ...slot,
+        matchedVehicle,
+        realPhotoUrl,
+      };
+    });
+  }, [vehicles]);
+
   return (
     <section
       id="reviews"
@@ -140,7 +198,7 @@ export const CustomerReviewsSection: React.FC = () => {
           Swipe to read more Trichy driver reviews →
         </p>
 
-        {/* Happy Customer Deliveries Photo Strip */}
+        {/* Happy Customer Deliveries Photo Strip — Powered by Real Uploaded Fleet Photos */}
         <div className="mt-16 pt-12 border-t border-white/[0.08]">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-7">
             <div>
@@ -157,43 +215,62 @@ export const CustomerReviewsSection: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-6 px-6 lg:mx-0 lg:px-0 lg:grid lg:grid-cols-5">
-            {HAPPY_CUSTOMER_PHOTOS.map((photo, idx) => (
-              <motion.figure
-                key={photo.id}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={SCROLL_VIEWPORT}
-                transition={{
-                  duration: 0.42,
-                  delay: Math.min(idx * 0.05, 0.2),
-                  ease: CHOREO_EASE,
-                }}
-                className="group relative rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0D0A08] shrink-0 w-[68vw] max-w-[260px] lg:w-auto lg:max-w-none snap-start"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#120F0C]">
-                  <img
-                    src={photo.imageUrl}
-                    alt={photo.alt}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#050403] via-[#050403]/75 to-transparent"
-                />
-                <figcaption className="p-3.5 relative bg-[#0A0806]">
-                  <p className="text-xs font-semibold text-[#FAF7F2] truncate">{photo.carLabel}</p>
-                  <p className="text-[11px] text-[#C9BEB2] truncate mt-0.5">{photo.caption}</p>
-                  <p className="inline-flex items-center gap-1 text-[10px] text-[#FFB86C] mt-1">
-                    <MapPin className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{photo.location}</span>
-                  </p>
-                </figcaption>
-              </motion.figure>
-            ))}
+          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-6 px-6 lg:mx-0 lg:px-0">
+            {deliveryCards.map((photo, idx) => {
+              const showRealImage = Boolean(photo.realPhotoUrl) && !failedPhotoIds[photo.id];
+              return (
+                <motion.figure
+                  key={photo.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{
+                    duration: 0.42,
+                    delay: Math.min(idx * 0.04, 0.24),
+                    ease: CHOREO_EASE,
+                  }}
+                  className="group relative rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0D0A08] shrink-0 w-[68vw] max-w-[250px] sm:w-[235px] snap-start flex flex-col"
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120F0C]">
+                    {showRealImage ? (
+                      <img
+                        src={photo.realPhotoUrl}
+                        alt={photo.alt}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedPhotoIds((prev) => ({ ...prev, [photo.id]: true }))
+                        }
+                        className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <VehicleEditorialVisual
+                        make={photo.matchedVehicle?.make || photo.carLabel.split(' ')[0]}
+                        model={
+                          photo.matchedVehicle?.model ||
+                          photo.carLabel.split(' ').slice(1).join(' ')
+                        }
+                        category={photo.matchedVehicle?.category || 'Compact SUV'}
+                        seatingCapacity={photo.matchedVehicle?.seatingCapacity || 0}
+                      />
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#0A0806] to-transparent"
+                    />
+                  </div>
+                  <figcaption className="p-3.5 relative bg-[#0A0806] flex-1">
+                    <p className="text-xs font-semibold text-[#FAF7F2] truncate">{photo.carLabel}</p>
+                    <p className="text-[11px] text-[#C9BEB2] truncate mt-0.5">{photo.caption}</p>
+                    <p className="inline-flex items-center gap-1 text-[10px] text-[#FFB86C] mt-1">
+                      <MapPin className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{photo.location}</span>
+                    </p>
+                  </figcaption>
+                </motion.figure>
+              );
+            })}
           </div>
         </div>
       </div>

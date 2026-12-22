@@ -1094,7 +1094,7 @@ export default function App() {
         </section>
 
         {/* Verified Google Reviews & Happy Customer Deliveries */}
-        <CustomerReviewsSection />
+        <CustomerReviewsSection vehicles={vehicles} />
 
         {/* Contact Us Section — Video-Style Obsidian Bottom Horizon Glow CTA Banner + Bento Contact Cards */}
         <section

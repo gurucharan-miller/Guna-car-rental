@@ -1509,63 +1509,74 @@ export function FleetSection({
                   </div>
                 </div>
 
-                {/* Key Rental Terms & Uniform Cancellation Summary */}
-                <div className="bg-white border border-black/[0.08] rounded-2xl p-5 space-y-4">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#0B0908]">
-                    <FileText className="w-4 h-4 text-[#E86614] shrink-0" aria-hidden="true" />
-                    <span>Key GUNA Rent A Car Terms &amp; Cancellation Policy</span>
+                {/* Compact Scrollable Rental Terms & Cancellation Policy Box */}
+                <div className="bg-white border border-black/[0.08] rounded-2xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0B0908]">
+                      <FileText className="w-4 h-4 text-[#E86614] shrink-0" aria-hidden="true" />
+                      <span>Terms &amp; Cancellation Policy</span>
+                    </div>
+                    <span className="text-[10px] font-medium text-[#766D66] whitespace-nowrap">
+                      Scroll to read
+                    </span>
                   </div>
 
-                  <ul className="space-y-2.5 text-xs sm:text-sm text-[#4A433E] leading-relaxed">
-                    <li className="flex items-start gap-2.5">
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
-                      <span>
-                        <strong className="text-[#0B0908]">24-Hr / 300 km Limit:</strong> Every standard rental covers 24 hours with 300 kms included. Distance beyond 300 kms is billed at ₹{selectedMatch.vehicle.excessKmRate}/km for this vehicle (₹6–₹8/km by model), and FASTag tolls are settled at return.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
-                      <span>
-                        <strong className="text-[#0B0908]">Full-to-Full Fuel Policy:</strong> The vehicle will be provided with a <strong className="text-[#0B0908]">full tank of petrol/fuel</strong> at pickup and <strong className="text-[#0B0908]">must be returned with a full tank</strong> at drop-off.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
-                      <span>
-                        <strong className="text-[#0B0908]">Original Documents &amp; Offline Deposit:</strong> <strong className="text-[#0B0908]">Original Driving Licence &amp; Original Aadhaar Card</strong> (both originals mandatory; foreign nationals must present a valid International Driving Permit + original Passport), <strong className="text-[#0B0908]">Original Ration Card OR Original Passport</strong> (either original mandatory), plus an offline refundable security deposit of either <strong className="text-[#0B0908]">₹10,000</strong> or a <strong className="text-[#0B0908]">two-wheeler with original RC</strong> held safely until post-trip inspection.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2.5">
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
-                      <span>
-                        <strong className="text-[#0B0908]">Pay at Pickup &amp; Cancellation Policy:</strong> Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub via Cash, UPI, or Card. Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong>. No refund applies after vehicle pickup. To cancel or reschedule, simply notify us via WhatsApp or phone (95976 83160).
-                      </span>
-                    </li>
-                  </ul>
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="GUNA Rent A Car Terms and Cancellation Policy"
+                    className="max-h-40 overflow-y-auto pr-2 space-y-3 rounded-xl bg-[#FAF8F5] border border-black/[0.06] p-3.5 text-xs text-[#4A433E] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#E86614]/30"
+                  >
+                    <ul className="space-y-2">
+                      <li className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                        <span>
+                          <strong className="text-[#0B0908]">Distance &amp; Tolls:</strong> Daily rentals cover 24 hrs / 300 km (Half Day: 12 hrs / 100 km). Extra km billed at ₹{selectedMatch.vehicle.excessKmRate}/km for this vehicle (₹6–₹8/km by model). FASTag tolls are settled at return.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                        <span>
+                          <strong className="text-[#0B0908]">Full-to-Full Fuel Policy:</strong> Provided with a full tank at pickup and must be returned with a full tank at drop-off.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                        <span>
+                          <strong className="text-[#0B0908]">Original Documents &amp; Deposit:</strong> Original Driving Licence &amp; Original Aadhaar Card (foreign nationals: valid IDP + original Passport), plus Original Ration Card OR Original Passport, and an offline refundable deposit of <strong className="text-[#0B0908]">₹10,000</strong> or a <strong className="text-[#0B0908]">two-wheeler with original RC</strong>.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
+                        <span>
+                          <strong className="text-[#0B0908]">Pay at Pickup &amp; Cancellation:</strong> Pay directly at the pickup hub via Cash, UPI, or Card. Cancellations <strong className="text-[#0B0908]">&gt; 24 hrs prior</strong>: ₹500 fee; <strong className="text-[#0B0908]">within 24 hrs</strong>: ₹1,000 fee. No refund after vehicle pickup. Notify us via WhatsApp or phone (95976 83160).
+                        </span>
+                      </li>
+                    </ul>
 
-                  {/* Vehicle Offers & Discounts Summary */}
-                  <div className="pt-3 border-t border-black/[0.08] space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0B0908]">
-                      <Tag className="w-3.5 h-3.5 text-[#E86614] shrink-0" aria-hidden="true" />
-                      <span>Vehicle Offers &amp; Discounts</span>
+                    <div className="pt-2.5 border-t border-black/[0.08] space-y-2">
+                      <div className="flex items-center gap-1.5 font-bold text-[#0B0908]">
+                        <Tag className="w-3.5 h-3.5 text-[#E86614] shrink-0" aria-hidden="true" />
+                        <span>Vehicle Offers &amp; Discounts</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {RENTAL_OFFERS.map((offer) => (
+                          <div
+                            key={offer.title}
+                            className="rounded-lg bg-white border border-black/[0.07] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                          >
+                            <span className="font-medium text-[#1C1714]">{offer.title}</span>
+                            <span className="font-mono font-bold text-[#D95B0E] shrink-0">
+                              {offer.badge}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10.5px] text-[#766D66]">{RENTAL_OFFERS_NOTE}</p>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      {RENTAL_OFFERS.map((offer) => (
-                        <div
-                          key={offer.title}
-                          className="rounded-xl bg-[#FAF8F5] border border-black/[0.07] px-3 py-2 flex items-center justify-between gap-2"
-                        >
-                          <span className="font-medium text-[#1C1714]">{offer.title}</span>
-                          <span className="font-mono font-bold text-[#D95B0E] shrink-0">
-                            {offer.badge}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-[11px] text-[#766D66]">Note: {RENTAL_OFFERS_NOTE}</p>
                   </div>
 
-                  <div className="pt-3 border-t border-black/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-0.5 text-[11px] font-semibold">
                     <a
                       href="/terms"
                       target="_blank"
@@ -1573,7 +1584,7 @@ export function FleetSection({
                       className="inline-flex items-center gap-1 text-[#D95B0E] hover:underline"
                     >
                       <span>View Full Terms &amp; Conditions</span>
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                     <a
                       href="/refund-policy"
@@ -1582,7 +1593,7 @@ export function FleetSection({
                       className="inline-flex items-center gap-1 text-[#D95B0E] hover:underline"
                     >
                       <span>View Refund &amp; Cancellation Policy</span>
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
@@ -1590,7 +1601,7 @@ export function FleetSection({
                 {/* Mandatory Unchecked Acceptance Checkbox */}
                 <label
                   htmlFor="accept-rental-terms"
-                  className={`flex items-start gap-3 rounded-2xl p-4 border cursor-pointer transition-colors ${
+                  className={`flex items-start gap-3 rounded-2xl p-3.5 border cursor-pointer transition-colors ${
                     termsAccepted
                       ? 'bg-emerald-50/75 border-emerald-500/45'
                       : 'bg-[#FFF9F4] border-[#F26B1D]/35 hover:border-[#F26B1D]/60'
@@ -1606,8 +1617,8 @@ export function FleetSection({
                     }}
                     className="mt-0.5 h-4 w-4 rounded border-black/30 accent-[#E86614] shrink-0 cursor-pointer"
                   />
-                  <span className="text-xs sm:text-sm font-medium text-[#0B0908] leading-relaxed select-none">
-                    I have read and agree to the GUNA Rent A Car Terms &amp; Conditions and Cancellation Policy.
+                  <span className="text-xs sm:text-sm font-medium text-[#0B0908] leading-snug select-none">
+                    I have read and accept the GUNA Rent A Car Terms &amp; Cancellation Policy
                   </span>
                 </label>
 
@@ -1685,6 +1696,12 @@ export function FleetSection({
                             : 'Confirm Booking (Pay at Pickup)'}
                       </span>
                     </motion.button>
+
+                    {!termsAccepted && selectedMatch.dateStatus.canBookForDates && (
+                      <p className="text-[11px] font-medium text-[#D95B0E] text-center sm:text-right">
+                        Tick the Terms &amp; Cancellation Policy checkbox above to confirm your booking.
+                      </p>
+                    )}
 
                     <p className="flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#5A524C]">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
