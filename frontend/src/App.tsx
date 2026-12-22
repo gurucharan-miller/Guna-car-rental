@@ -29,12 +29,14 @@ import {
   getCompliancePageFromLocation,
 } from './components/CompliancePage';
 import { CustomerAuthModal } from './components/CustomerAuthModal';
+import { CustomerReviewsSection } from './components/CustomerReviewsSection';
 import { FleetSection } from './components/FleetSection';
 import { FloatingAiAssistant } from './components/FloatingAiAssistant';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { GunaLogoMark } from './components/GunaBrandMark';
 import { HeroShowcase } from './components/HeroShowcase';
 import { MyBookingsPage } from './components/MyBookingsPage';
+import { OutstationTripCalculator } from './components/OutstationTripCalculator';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
 import {
@@ -51,7 +53,6 @@ import {
   DESTINATIONS_FROM_TRICHY,
   FAQ_ITEMS,
   PICKUP_LOCATIONS,
-  TESTIMONIALS,
 } from './data/fleetPresets';
 import { apiUrl } from './lib/api';
 import { auth, logOut } from './lib/firebase';
@@ -994,6 +995,11 @@ export default function App() {
                 </motion.article>
               ))}
             </div>
+
+            <OutstationTripCalculator
+              vehicles={vehicles}
+              onBookVehicle={(vehicleId, note) => scrollToBooking(vehicleId, note)}
+            />
           </div>
         </section>
 
@@ -1019,44 +1025,6 @@ export default function App() {
             </MaskedReveal>
 
             <HowItWorksStepsGrid />
-
-            {/* Adjacent Customer Proof */}
-            <div className="pt-16 border-t border-white/[0.08]">
-              <MaskedReveal className="max-w-2xl mx-auto text-center mb-12">
-                <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2">
-                  Driver Feedback
-                </p>
-                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#FAF7F2]">
-                  Trusted by families and travellers{' '}
-                  <span className="text-[#8F857D]">across Trichy</span>
-                </h2>
-              </MaskedReveal>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {TESTIMONIALS.map((item, idx) => (
-                  <motion.blockquote
-                    key={item.name}
-                    initial={{ opacity: 0, y: 20, scale: 0.985 }}
-                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={SCROLL_VIEWPORT}
-                    transition={{
-                      duration: 0.48,
-                      delay: idx * 0.07,
-                      ease: CHOREO_EASE,
-                    }}
-                    className="obsidian-bento hover-lift-desktop rounded-3xl p-6 flex flex-col justify-between"
-                  >
-                    <p className="text-sm text-[#D6CBC0] leading-relaxed">
-                      &ldquo;{item.quote}&rdquo;
-                    </p>
-                    <footer className="mt-5 pt-4 border-t border-white/[0.08]">
-                      <p className="text-sm font-bold text-[#FAF7F2]">{item.name}</p>
-                      <p className="text-xs text-[#8F857D] mt-0.5">{item.trip}</p>
-                    </footer>
-                  </motion.blockquote>
-                ))}
-              </div>
-            </div>
           </div>
         </section>
 
@@ -1124,6 +1092,9 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* Verified Google Reviews & Happy Customer Deliveries */}
+        <CustomerReviewsSection />
 
         {/* Contact Us Section — Video-Style Obsidian Bottom Horizon Glow CTA Banner + Bento Contact Cards */}
         <section
