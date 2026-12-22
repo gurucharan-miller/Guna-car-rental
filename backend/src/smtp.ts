@@ -454,7 +454,7 @@ export async function sendBookingConfirmationEmail(
     `Included Kms: ${booking.includedKm} kms (FASTag settled at return)`,
     isPaid
       ? `Total Paid: ${formatInrAmount(booking.totalPaidAmount ?? booking.rentAmount)}`
-      : `Rental Fare: ${formatInrAmount(booking.rentAmount)} (Pay at Pickup — zero online payment fee)`,
+      : `Rental Fare: ${formatInrAmount(booking.rentAmount)} (Pay at Pickup — Cash, UPI, or Card)`,
     `Offline Refundable Deposit: Rs. 10,000 refundable deposit OR Two-Wheeler with Original RC.`,
     '',
     'MANDATORY ORIGINAL DOCUMENTS (NO CHEQUE LEAF REQUIRED):',

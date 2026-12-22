@@ -316,11 +316,11 @@ export const RENTAL_TERMS = {
     'FASTag toll charges incurred during the trip are settled at vehicle return. Tariffs may vary during peak festival periods.',
   ],
   bookingAndCancellation: [
-    'Pay at Pickup: Confirm your booking online with zero online payment fee and pay the full base rental fare directly at vehicle delivery (Cash, UPI, or Card).',
+    'Pay at Pickup: Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub via Cash, UPI, or Card.',
     'More than 24 Hours Prior to Pickup: Please inform us at least 24 hours before pickup for cancellations (standard cancellation fee: ₹500).',
     'Within 24 Hours of Pickup: Cancellations within 24 hours of scheduled pickup incur a flat ₹1,000 cancellation fee.',
     'No-Show / After Pickup: No refund applies after vehicle pickup.',
-    'Questions & Modifications: Call Vijay on 95976 83160 for rescheduling or booking assistance.',
+    'Cancellations & Modifications: To cancel or reschedule, simply notify us via WhatsApp or phone (95976 83160).',
   ],
   documentsAndDeposit: [
     'Original Driving Licence & Original Aadhaar Card: Both originals are mandatory at vehicle delivery (foreign nationals must present a valid International Driving Permit + original Passport).',
@@ -399,14 +399,14 @@ export const FAQ_ITEMS = [
       'Expected mileage ranges are: Magnite 18 to 20 km/L, Fronx 20 to 22 km/L, Baleno 22 to 24 km/L, Dzire 22 to 24 km/L, and Triber, Ertiga, and Bolero 15 to 18 km/L.',
   },
   {
-    question: 'Can I reserve a vehicle with a partial advance?',
+    question: 'Do I need to pay an advance to reserve a vehicle?',
     answer:
-      'No. Full payment is required for pre-booking and the complete trip amount is due before vehicle delivery. Partial advance payments are not accepted.',
+      'No advance is required to reserve a car. Bookings are confirmed with Pay at Pickup — pay the full base rental fare directly at the pickup hub via Cash, UPI, or Card.',
   },
   {
     question: 'What is the payment and cancellation policy?',
     answer:
-      'Bookings are confirmed with Pay at Pickup — zero online payment or gateway fees. Pay the full trip rental fare via Cash, UPI, or Card directly at vehicle delivery. For cancellations more than 24 hours prior to pickup, please notify us early (flat ₹500 cancellation fee); within 24 hours of pickup, a flat ₹1,000 cancellation fee applies. Call Vijay on 95976 83160 for assistance.',
+      'Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub via Cash, UPI, or Card. To cancel or reschedule, simply notify us via WhatsApp or phone (95976 83160). Standard cancellation notice terms: more than 24 hours prior to pickup (₹500), within 24 hours of pickup (₹1,000).',
   },
   {
     question: 'How are FASTag toll charges handled?',

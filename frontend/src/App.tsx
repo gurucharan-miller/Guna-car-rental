@@ -36,7 +36,6 @@ import { HeroShowcase } from './components/HeroShowcase';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
 import {
-  AnimatedCounter,
   CHOREO_EASE,
   MaskedReveal,
   SCROLL_VIEWPORT,
@@ -88,9 +87,9 @@ const HOW_IT_WORKS_STEPS = [
   },
   {
     number: '02',
-    title: 'Submit Enquiry & Confirm Payment',
+    title: 'Confirm Booking — Pay at Pickup',
     description:
-      'Send your booking enquiry online or call Vijay directly. Pre-booking is confirmed once the full trip amount is settled before delivery.',
+      'Reserve your car directly on the site and pay the rental fare at the pickup hub via Cash, UPI, or Card.',
   },
   {
     number: '03',
@@ -343,7 +342,10 @@ export default function App() {
 
   useEffect(() => {
     const cleanPath = routePath === '/' ? '/' : routePath.replace(/\/+$/, '');
-    const fullUrl = `${window.location.origin}${cleanPath}`;
+    const canonicalOrigin = window.location.hostname.includes('gunacars.com')
+      ? 'https://www.gunacars.com'
+      : window.location.origin;
+    const fullUrl = `${canonicalOrigin}${cleanPath}`;
     let canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonicalEl) {
       canonicalEl = document.createElement('link');
@@ -362,21 +364,21 @@ export default function App() {
 
     const compliance = getCompliancePageFromLocation(routePath, routeHash);
     if (compliance === 'about') {
-      document.title = 'About Us — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'About Us | GUNA Rent A Car Trichy';
     } else if (compliance === 'terms') {
-      document.title = 'Terms & Conditions — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'Terms & Conditions | GUNA Rent A Car Trichy';
     } else if (compliance === 'privacy') {
-      document.title = 'Privacy Policy — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'Privacy Policy | GUNA Rent A Car Trichy';
     } else if (compliance === 'refund') {
-      document.title = 'Refund & Cancellation Policy — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'Refund & Cancellation Policy | GUNA Rent A Car Trichy';
     } else if (isAdminRoute(routePath, routeHash)) {
-      document.title = 'Admin Portal — GUNA Rent A Car';
+      document.title = 'Admin Portal | GUNA Rent A Car';
     } else if (storefrontPage === 'cars') {
-      document.title = 'Search & Book Self-Drive Cars — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'Book Self-Drive Cars in Trichy | GUNA Rent A Car';
     } else if (storefrontPage === 'rates') {
-      document.title = 'Rates & Rental Terms — GUNA Rent A Car Tiruchirappalli';
+      document.title = 'Car Rental Rates in Trichy | GUNA Rent A Car';
     } else {
-      document.title = 'GUNA Rent A Car Tiruchirappalli — Self-Drive Car Rental';
+      document.title = 'Self-Drive Car Rental in Trichy | GUNA Rent A Car';
     }
   }, [routePath, routeHash, storefrontPage]);
 
@@ -909,14 +911,8 @@ export default function App() {
                   <div>
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="text-lg font-bold text-[#0B0908]">{route.name}</h3>
-                      <span className="font-mono tabular-nums text-xs font-semibold text-[#D95B0E]">
-                        <AnimatedCounter
-                          target={route.distanceKm}
-                          prefix="~"
-                          suffix=" km"
-                          duration={0.7}
-                          formatLocale=""
-                        />
+                      <span className="font-mono tabular-nums text-xs font-semibold text-[#D95B0E] whitespace-nowrap">
+                        ~{route.distanceKm} km
                       </span>
                     </div>
                     <p className="text-xs text-[#766D66] mt-1">
@@ -1146,18 +1142,18 @@ export default function App() {
                   <p className="mt-1 text-sm text-[#C9BEB2]">
                     {BUSINESS_INFO.managerName}, {BUSINESS_INFO.managerRole}
                   </p>
-                  <div className="mt-4 flex flex-col gap-2 font-mono tabular-nums text-base font-semibold text-[#FAF7F2]">
+                  <div className="mt-4 flex flex-col gap-3 font-mono tabular-nums text-base font-semibold text-[#FAF7F2]">
                     <a
                       href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                      className="hover:text-[#FFB86C] transition-colors w-fit"
+                      className="inline-flex items-center gap-2 py-1 hover:text-[#FFB86C] transition-colors w-fit whitespace-nowrap"
                     >
-                      {BUSINESS_INFO.phones[0]}
+                      <span>+91 {BUSINESS_INFO.phones[0]}</span>
                     </a>
                     <a
                       href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
-                      className="hover:text-[#FFB86C] transition-colors w-fit"
+                      className="inline-flex items-center gap-2 py-1 hover:text-[#FFB86C] transition-colors w-fit whitespace-nowrap"
                     >
-                      {BUSINESS_INFO.phones[1]}
+                      <span>+91 {BUSINESS_INFO.phones[1]}</span>
                     </a>
                   </div>
                 </div>
@@ -1248,19 +1244,21 @@ export default function App() {
             <div className="md:col-span-4 space-y-2.5 text-sm">
               <div className="flex items-start gap-2.5">
                 <Phone className="w-4 h-4 text-[#FFB86C] mt-0.5 shrink-0" aria-hidden="true" />
-                <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-[#FAF7F2]">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-2 font-mono tabular-nums text-[#FAF7F2]">
                   <a
                     href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
-                    className="hover:text-[#FFB86C] transition-colors"
+                    className="hover:text-[#FFB86C] transition-colors whitespace-nowrap"
                   >
-                    {BUSINESS_INFO.phones[0]}
+                    +91 {BUSINESS_INFO.phones[0]}
                   </a>
-                  <span className="text-white/35">·</span>
+                  <span aria-hidden="true" className="hidden sm:inline text-white/35">
+                    |
+                  </span>
                   <a
                     href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
-                    className="hover:text-[#FFB86C] transition-colors"
+                    className="hover:text-[#FFB86C] transition-colors whitespace-nowrap"
                   >
-                    {BUSINESS_INFO.phones[1]}
+                    +91 {BUSINESS_INFO.phones[1]}
                   </a>
                 </div>
               </div>

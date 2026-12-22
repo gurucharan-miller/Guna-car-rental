@@ -122,16 +122,12 @@ export function AnimatedCounter({
   const ref = useRef<HTMLSpanElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.2 });
   const prefersReducedMotion = useReducedMotion();
-  const [displayValue, setDisplayValue] = useState<number>(() =>
-    prefersReducedMotion ? target : 0,
-  );
+  const [displayValue, setDisplayValue] = useState<number>(target);
   const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
-      setDisplayValue(target);
-      return;
-    }
+    setDisplayValue(target);
+    if (prefersReducedMotion) return;
 
     const shouldStart = triggerOnMount || inView;
     if (!shouldStart || hasAnimatedRef.current) return;

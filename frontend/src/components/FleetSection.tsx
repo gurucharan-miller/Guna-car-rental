@@ -1337,7 +1337,7 @@ export function FleetSection({
                         <strong className="text-[#D95B0E]">
                           {formatINR(submittedRef.rentAmount)}
                         </strong>{' '}
-                        directly at pickup (Cash, UPI, or Card) — zero online payment fees. A
+                        directly at the pickup hub (Cash, UPI, or Card). A
                         confirmation email has been sent to your registered email address.
                       </p>
                       <p className="mt-2 font-mono text-xs text-emerald-700">
@@ -1470,21 +1470,15 @@ export function FleetSection({
 
                   <div className="pt-3 border-t border-black/[0.08] space-y-1.5 text-xs sm:text-sm tabular-nums">
                     <div className="flex items-center justify-between text-[#4A433E]">
-                      <span>Base Rental Package Fare</span>
-                      <span className="font-mono font-semibold text-[#0B0908]">
-                        {formatINR(selectedMatch.estimate.estimatedTotal)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[#5A524C]">
-                      <span>Online Payment / Gateway Fee</span>
-                      <span className="font-mono text-emerald-700 font-semibold">₹0 (Pay at Pickup)</span>
-                    </div>
-                    <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                      <span className="font-semibold text-[#0B0908]">
-                        Total Payable at Pickup (Cash / UPI / Card)
-                      </span>
+                      <span>Estimated Rental Fare</span>
                       <span className="font-mono text-lg font-bold text-[#D95B0E]">
                         {formatINR(selectedMatch.estimate.estimatedTotal)}
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
+                      <span className="font-semibold text-[#0B0908]">Payment Mode</span>
+                      <span className="font-semibold text-emerald-700">
+                        Pay at Pickup (Cash / UPI / Card)
                       </span>
                     </div>
                   </div>
@@ -1519,7 +1513,7 @@ export function FleetSection({
                     <li className="flex items-start gap-2.5">
                       <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#E86614] shrink-0" aria-hidden="true" />
                       <span>
-                        <strong className="text-[#0B0908]">Pay at Pickup &amp; Cancellation Policy:</strong> Zero online payment or gateway fee — pay the full base rental fare directly at vehicle delivery (Cash, UPI, or Card). Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong>. No refund applies after vehicle pickup. Call Vijay on 95976 83160 for rescheduling or assistance.
+                        <strong className="text-[#0B0908]">Pay at Pickup &amp; Cancellation Policy:</strong> Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub via Cash, UPI, or Card. Cancellations <strong className="text-[#0B0908]">more than 24 hours prior to pickup</strong> incur a flat <strong className="text-[#0B0908]">₹500 cancellation fee</strong>; cancellations <strong className="text-[#0B0908]">within 24 hours of pickup</strong> incur a flat <strong className="text-[#0B0908]">₹1,000 cancellation fee</strong>. No refund applies after vehicle pickup. To cancel or reschedule, simply notify us via WhatsApp or phone (95976 83160).
                       </span>
                     </li>
                   </ul>
@@ -1893,23 +1887,15 @@ export function FleetSection({
 
                             <div className="bg-[#FAF8F5] border border-black/[0.08] rounded-2xl p-4 max-w-md space-y-2 text-xs sm:text-sm tabular-nums">
                               <div className="flex items-center justify-between text-[#4A433E]">
-                                <span>Base Rental Package Fare</span>
-                                <span className="font-mono font-semibold text-[#0B0908]">
+                                <span>Estimated Rental Fare</span>
+                                <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
                                   {formatINR(selectedMatch.estimate.estimatedTotal)}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between text-[#5A524C]">
-                                <span>Online Payment / Gateway Fee</span>
-                                <span className="font-mono text-emerald-700 font-semibold">
-                                  ₹0
                                 </span>
                               </div>
                               <div className="pt-2 border-t border-black/[0.08] flex items-center justify-between">
-                                <span className="font-semibold text-[#0B0908]">
-                                  Payable at Pickup (Cash / UPI / Card)
-                                </span>
-                                <span className="font-mono text-lg sm:text-xl font-bold text-[#D95B0E]">
-                                  {formatINR(selectedMatch.estimate.estimatedTotal)}
+                                <span className="font-semibold text-[#0B0908]">Payment Mode</span>
+                                <span className="font-semibold text-emerald-700">
+                                  Pay at Pickup (Cash / UPI / Card)
                                 </span>
                               </div>
                             </div>

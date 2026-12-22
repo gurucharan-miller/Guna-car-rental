@@ -276,7 +276,7 @@ ${presetTariffSummary}
 
 PACKAGES & PAYMENT:
 - Packages available: Half Day (12 hrs, 100 km free, 60% of 24h base rate), Daily (24 hrs, 300 km free), Weekly (7+ days), Monthly (30+ days).
-- Payment: Pay at Pickup — zero online payment or gateway fee. Customers confirm online and pay the full base rental fare at vehicle delivery (Cash, UPI, or Card).
+- Payment: Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub via Cash, UPI, or Card. To cancel or reschedule, simply notify us via WhatsApp or phone.
 
 VEHICLE OFFERS & DISCOUNTS:
 ${offersSummary}

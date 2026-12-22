@@ -43,7 +43,7 @@ const HERO_HIGHLIGHTS = [
 ] as const;
 
 const HERO_SHOWCASE_VIDEO_URL =
-  'https://res.cloudinary.com/xcv3pomp/video/upload/q_auto,f_auto/v1797777577/Untitled_Scene_12-20_14_32_16_20261220200809.mp4';
+  'https://res.cloudinary.com/xcv3pomp/video/upload/q_auto:best,f_auto/v1797777577/Untitled_Scene_12-20_14_32_16_20261220200809.mp4';
 
 /**
  * Full-bleed matte pitch-obsidian (#070707) automotive studio Hero:
@@ -87,13 +87,14 @@ export function HeroShowcase({
       {/* Full-Bleed Background Cloudinary Fleet Showcase Video */}
       <video
         src={HERO_SHOWCASE_VIDEO_URL}
+        poster="/assets/guna-hero-poster.png"
         autoPlay
         muted
         loop
         playsInline
         preload="metadata"
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center scale-[1.06] pointer-events-none z-0"
+        className="absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none z-0"
       />
 
       {/* Smooth Borderless Dark Gradient Overlays for Crisp Text Readability */}

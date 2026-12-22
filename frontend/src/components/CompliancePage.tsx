@@ -65,7 +65,7 @@ export function getComplianceMeta(type: CompliancePageType): {
     case 'refund':
       return {
         title: 'Refund & Cancellation Policy',
-        subtitle: `Razorpay online booking refunds & offline security deposit return terms`,
+        subtitle: `Pay at Pickup cancellation terms & offline security deposit return policy`,
         path: COMPLIANCE_ROUTES.refund,
       };
     case 'terms':
@@ -108,7 +108,23 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
           </p>
           <p>
             <span className="text-[#8F857D]">Customer Support Phone:</span>{' '}
-            <span className="font-mono text-[#E7DED4]">{BUSINESS_INFO.phones.join(' / ')}</span>
+            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[#E7DED4]">
+              <a
+                href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+                className="text-[#FF8A2B] hover:text-[#FFB86C] hover:underline whitespace-nowrap"
+              >
+                +91 {BUSINESS_INFO.phones[0]}
+              </a>
+              <span aria-hidden="true" className="text-white/30">
+                |
+              </span>
+              <a
+                href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
+                className="text-[#FF8A2B] hover:text-[#FFB86C] hover:underline whitespace-nowrap"
+              >
+                +91 {BUSINESS_INFO.phones[1]}
+              </a>
+            </span>
           </p>
           <p>
             <span className="text-[#8F857D]">Official Email:</span>{' '}
@@ -164,8 +180,8 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
               mobile number, optional email address, pickup location, travel dates, and trip notes.
             </li>
             <li>
-              Payment reference metadata returned by Razorpay (Order ID, Payment ID, payment status,
-              and amount) to issue booking confirmations and handle refunds if applicable.
+              Booking confirmation details (booking reference code, chosen vehicle/package,
+              estimated fare, and Pay at Pickup status).
             </li>
             <li>
               Original KYC documents (Original Driving Licence &amp; Original Aadhaar Card — or valid
@@ -177,12 +193,13 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-[#FAF7F2] font-semibold text-base">2. Payment Security (Razorpay)</h3>
+          <h3 className="text-[#FAF7F2] font-semibold text-base">2. Pay at Pickup Policy</h3>
           <p className="text-sm">
-            Online booking payments are processed securely through{' '}
-            <strong className="text-[#FAF7F2]">Razorpay</strong> (PCI-DSS compliant payment gateway).{' '}
-            {BUSINESS_INFO.legalEntityName} never collects, views, or stores your UPI PIN,
-            debit/credit card numbers, CVV, or netbanking passwords on its servers.
+            All reservations are confirmed with{' '}
+            <strong className="text-[#FAF7F2]">Pay at Pickup</strong>. Rental payment is accepted
+            directly at the Tiruchirappalli pickup hub via Cash, UPI, or Card.{' '}
+            {BUSINESS_INFO.legalEntityName} never collects or stores your UPI PIN, debit/credit
+            card numbers, CVV, or netbanking passwords on its servers.
           </p>
         </div>
 
@@ -204,7 +221,24 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
             Attn: {BUSINESS_INFO.managerName} ({BUSINESS_INFO.managerRole}) · {BUSINESS_INFO.address}
           </p>
           <p>
-            Email: {BUSINESS_INFO.email} · Phone: {BUSINESS_INFO.phones.join(' / ')}
+            Email:{' '}
+            <a href={`mailto:${BUSINESS_INFO.email}`} className="text-[#FF8A2B] hover:underline">
+              {BUSINESS_INFO.email}
+            </a>{' '}
+            · Phone:{' '}
+            <a
+              href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+              className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+            >
+              +91 {BUSINESS_INFO.phones[0]}
+            </a>{' '}
+            /{' '}
+            <a
+              href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
+              className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+            >
+              +91 {BUSINESS_INFO.phones[1]}
+            </a>
           </p>
         </div>
       </div>
@@ -224,10 +258,9 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
             1. Booking Confirmation &amp; Pay at Pickup
           </h3>
           <p className="text-sm">
-            Confirm your reservation online with{' '}
-            <strong className="text-[#FAF7F2]">zero online payment or gateway fee</strong>. The full
-            base rental fare is payable directly at vehicle delivery via Cash, UPI, or Card to{' '}
-            {BUSINESS_INFO.legalEntityName}.
+            Bookings are confirmed with <strong className="text-[#FAF7F2]">Pay at Pickup</strong> —
+            pay the rental fare directly at our Tiruchirappalli pickup hub via Cash, UPI, or Card
+            to {BUSINESS_INFO.legalEntityName}.
           </p>
         </div>
 
@@ -246,24 +279,23 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
             </li>
             <li>
               <strong className="text-[#FAF7F2]">No-Show / After Pickup:</strong>{' '}
-              <strong className="text-[#FAF7F2]">No refund is applicable</strong> for no-shows,
-              cancellations after vehicle pickup, or failure to present mandatory original KYC
-              documents (Original Driving Licence &amp; Original Aadhaar Card — or IDP + original
-              Passport for foreign nationals — plus Original Ration Card or Original Passport, and
-              offline refundable security deposit) at delivery.
+              <strong className="text-[#FAF7F2]">No refund is applicable</strong> after vehicle
+              pickup, or upon failure to present mandatory original KYC documents (Original Driving
+              Licence &amp; Original Aadhaar Card — or IDP + original Passport for foreign nationals
+              — plus Original Ration Card or Original Passport, and offline refundable security
+              deposit) at delivery.
             </li>
           </ul>
         </div>
 
         <div className="space-y-2">
           <h3 className="text-[#FAF7F2] font-semibold text-base">
-            3. Modifications &amp; Refund Assistance
+            3. Cancellations &amp; Rescheduling
           </h3>
           <p className="text-sm">
-            Any approved fare adjustment or refund settled at the hub is processed transparently via
-            the <strong className="text-[#FAF7F2]">original payment mode</strong> (Cash, UPI, or
-            bank transfer) within <strong className="text-[#FAF7F2]">5–7 working days</strong> where
-            applicable.
+            To cancel or reschedule your reservation, simply notify us via WhatsApp or phone with
+            your Booking Reference Code. Any approved fare adjustment for a payment settled in
+            person is handled directly at our Tiruchirappalli pickup hub.
           </p>
         </div>
 
@@ -288,8 +320,25 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
         <div className="bg-[#0B0806]/90 border border-[#FF8A2B]/20 rounded-2xl p-4 text-xs sm:text-sm text-[#C9BEB2] space-y-1">
           <p className="font-semibold text-[#FAF7F2]">Cancellation &amp; Booking Support</p>
           <p>
-            Call {BUSINESS_INFO.managerName} at {BUSINESS_INFO.phones.join(' / ')} or email{' '}
-            {BUSINESS_INFO.email} with your Booking Reference Code (e.g. GUNA-XXXXXX).
+            Call {BUSINESS_INFO.managerName} at{' '}
+            <a
+              href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+              className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+            >
+              +91 {BUSINESS_INFO.phones[0]}
+            </a>{' '}
+            /{' '}
+            <a
+              href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
+              className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+            >
+              +91 {BUSINESS_INFO.phones[1]}
+            </a>{' '}
+            or email{' '}
+            <a href={`mailto:${BUSINESS_INFO.email}`} className="text-[#FF8A2B] hover:underline">
+              {BUSINESS_INFO.email}
+            </a>{' '}
+            with your Booking Reference Code (e.g. GUNA-XXXXXX).
           </p>
           <p className="text-[#8F857D]">{BUSINESS_INFO.address}</p>
         </div>
@@ -382,14 +431,14 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
         </li>
         <li>
           <strong className="text-[#FAF7F2]">Pay at Pickup &amp; Cancellation Policy:</strong>{' '}
-          Confirm your reservation online with zero online payment or gateway fee, and pay the full
-          base rental fare directly at vehicle delivery (Cash, UPI, or Card). Cancellations{' '}
+          Bookings are confirmed with Pay at Pickup — pay the rental fare directly at the pickup hub
+          via Cash, UPI, or Card. Cancellations{' '}
           <strong className="text-[#FAF7F2]">more than 24 hours prior to pickup</strong> incur a
           flat <strong className="text-[#FAF7F2]">₹500 cancellation fee</strong>; cancellations{' '}
           <strong className="text-[#FAF7F2]">within 24 hours of pickup</strong> incur a flat{' '}
           <strong className="text-[#FAF7F2]">₹1,000 cancellation fee</strong>.{' '}
-          <strong className="text-[#FAF7F2]">No refund</strong> applies after vehicle pickup. Call{' '}
-          {BUSINESS_INFO.managerName} at {BUSINESS_INFO.phones[0]} for rescheduling or assistance.
+          <strong className="text-[#FAF7F2]">No refund</strong> applies after vehicle pickup. To
+          cancel or reschedule, simply notify us via WhatsApp or phone ({BUSINESS_INFO.phones[0]}).
         </li>
         <li>
           <strong className="text-[#FAF7F2]">Governing Law &amp; Jurisdiction:</strong> These Terms
@@ -424,7 +473,24 @@ export function CompliancePolicyBody({ type }: { type: CompliancePageType }) {
         <p className="font-semibold text-[#FAF7F2]">{BUSINESS_INFO.fullLegalBrandName}</p>
         <p>{BUSINESS_INFO.address}</p>
         <p>
-          Phone: {BUSINESS_INFO.phones.join(' / ')} · Email: {BUSINESS_INFO.email}
+          Phone:{' '}
+          <a
+            href={`tel:${BUSINESS_INFO.phoneLinks[0]}`}
+            className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+          >
+            +91 {BUSINESS_INFO.phones[0]}
+          </a>{' '}
+          /{' '}
+          <a
+            href={`tel:${BUSINESS_INFO.phoneLinks[1]}`}
+            className="text-[#FF8A2B] hover:underline whitespace-nowrap"
+          >
+            +91 {BUSINESS_INFO.phones[1]}
+          </a>{' '}
+          · Email:{' '}
+          <a href={`mailto:${BUSINESS_INFO.email}`} className="text-[#FF8A2B] hover:underline">
+            {BUSINESS_INFO.email}
+          </a>
         </p>
       </div>
     </div>
