@@ -384,7 +384,7 @@ export default function App() {
     } else if (storefrontPage === 'my-bookings') {
       document.title = 'My Bookings | GUNA Rent A Car Trichy';
     } else {
-      document.title = 'Self-Drive Car Rental in Trichy | GUNA Rent A Car';
+      document.title = 'Guna Self Drive Car Rental Trichy | GUNA Rent A Car';
     }
   }, [routePath, routeHash, storefrontPage]);
 
