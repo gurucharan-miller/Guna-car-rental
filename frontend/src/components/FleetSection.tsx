@@ -350,6 +350,12 @@ export function FleetSection({
   const [dateAvailabilityMap, setDateAvailabilityMap] = useState<
     Record<string, VehicleDateAvailability>
   >({});
+  const [selectedVehicleConflict, setSelectedVehicleConflict] = useState<{
+    vehicleId: string;
+    pickup: string;
+    dropoff: string;
+    isBookedOut: boolean;
+  } | null>(null);
   const [checkingDateAvailability, setCheckingDateAvailability] = useState(false);
 
   const hasManualSelectionRef = useRef(false);
@@ -441,6 +447,65 @@ export function FleetSection({
       active = false;
     };
   }, [hasSearched, committedCriteria, vehicles, selectedVehicleId, onVehicleChange]);
+
+  // Lightweight live overlap check via GET /api/availability for the selected car & dates
+  // Strictly fail-open on network errors or timeouts so bookings are never blocked by a hiccup.
+  useEffect(() => {
+    if (!hasSearched || !committedCriteria || !selectedVehicleId) {
+      setSelectedVehicleConflict(null);
+      return;
+    }
+    const pickup = committedCriteria.pickupDateTime;
+    const dropoff = committedCriteria.dropoffDateTime;
+    if (!pickup || !dropoff || Number.isNaN(Date.parse(pickup)) || Number.isNaN(Date.parse(dropoff))) {
+      setSelectedVehicleConflict(null);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+    const qs = new URLSearchParams({
+      vehicleId: selectedVehicleId,
+      pickup,
+      dropoff,
+    });
+
+    void fetch(apiUrl(`/api/availability?${qs.toString()}`), { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            isAvailable?: boolean;
+            remainingUnits?: number;
+          } | null,
+        ) => {
+          if (!active || !data) return;
+          const bookedOut =
+            data.isAvailable === false ||
+            (typeof data.remainingUnits === 'number' && data.remainingUnits <= 0);
+          setSelectedVehicleConflict({
+            vehicleId: selectedVehicleId,
+            pickup,
+            dropoff,
+            isBookedOut: bookedOut,
+          });
+        },
+      )
+      .catch(() => {
+        // Fail open gracefully on network errors/timeouts
+        if (active) setSelectedVehicleConflict(null);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [hasSearched, committedCriteria, selectedVehicleId, bookingStep]);
 
   function handlePackageSelect(pkg: RentPackage) {
     const adjusted = getDefaultDateTimeRange(pkg, searchCriteria.pickupDateTime);
@@ -616,10 +681,18 @@ export function FleetSection({
           : dateAvail
             ? dateAvail.remainingUnits
             : totalUnits;
+        const liveConflictMatch =
+          selectedVehicleConflict &&
+          selectedVehicleConflict.vehicleId === vehicle.id &&
+          selectedVehicleConflict.pickup === committedCriteria.pickupDateTime &&
+          selectedVehicleConflict.dropoff === committedCriteria.dropoffDateTime
+            ? selectedVehicleConflict.isBookedOut
+            : false;
         const isDateBookedOut =
           availability.canPayOnlineNow &&
-          Boolean(dateAvail) &&
-          (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0);
+          (liveConflictMatch ||
+            (Boolean(dateAvail) &&
+              (!dateAvail.isAvailable || dateAvail.remainingUnits <= 0)));
         const canBookForDates = availability.canPayOnlineNow && !isDateBookedOut;
         const dateBadgeText = !availability.canPayOnlineNow
           ? availability.badgeText
@@ -629,7 +702,7 @@ export function FleetSection({
               ? 'Checking dates...'
               : `${remainingUnits} ${remainingUnits === 1 ? 'Unit' : 'Units'} Available for Selected Dates`;
         const dateDetailText = isDateBookedOut
-          ? `All ${totalUnits === 1 ? 'units' : `${totalUnits} units`} of ${vehicle.make} ${vehicle.model} are already booked during your selected dates. Choose different dates or select another available car.`
+          ? 'This car is already booked for your selected dates. Please pick different dates or choose another available car.'
           : availability.detailText;
 
         return {
@@ -647,7 +720,14 @@ export function FleetSection({
         };
       })
       .sort((a, b) => a.estimate.estimatedTotal - b.estimate.estimatedTotal);
-  }, [vehicles, hasSearched, committedCriteria, dateAvailabilityMap, checkingDateAvailability]);
+  }, [
+    vehicles,
+    hasSearched,
+    committedCriteria,
+    dateAvailabilityMap,
+    selectedVehicleConflict,
+    checkingDateAvailability,
+  ]);
 
   const selectedMatch = useMemo(() => {
     if (matchedResults.length === 0) return null;

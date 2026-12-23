@@ -752,3 +752,157 @@ export async function sendCustomerSignInAlertEmail(
     return { sent: false, reason: 'smtp_error' };
   }
 }
+
+export interface BookingStatusUpdateEmailPayload {
+  dedupeKey?: string;
+  referenceCode: string;
+  status: 'confirmed' | 'cancelled';
+  customerName: string;
+  customerEmail: string;
+  vehicleLabel: string;
+  pickupDateTime: string;
+  dropoffDateTime: string;
+  pickupLocation: string;
+  rentAmount: number;
+}
+
+const STATUS_EMAIL_DEDUPE_TTL_MS = 60 * 1000; // 1 minute per booking+status to prevent double-click duplicates
+const sentStatusUpdateEmails = new Map<string, number>();
+
+function cleanupSentStatusUpdateEmails(now: number): void {
+  for (const [key, ts] of sentStatusUpdateEmails.entries()) {
+    if (now - ts >= STATUS_EMAIL_DEDUPE_TTL_MS) {
+      sentStatusUpdateEmails.delete(key);
+    }
+  }
+}
+
+/**
+ * Sends a branded HTML + plain-text booking status update email (CONFIRMED or CANCELLED)
+ * to the customer whenever an admin clicks Confirm or Cancel. Non-blocking & idempotent.
+ */
+export async function sendBookingStatusUpdateEmail(
+  payload: BookingStatusUpdateEmailPayload,
+): Promise<{ sent: boolean; reason?: string }> {
+  if (!isSmtpConfigured()) {
+    return { sent: false, reason: 'smtp_not_configured' };
+  }
+
+  const toEmail = String(payload.customerEmail || '').trim();
+  if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+    return { sent: false, reason: 'missing_customer_email' };
+  }
+
+  const now = Date.now();
+  cleanupSentStatusUpdateEmails(now);
+
+  const dedupeKey = String(
+    payload.dedupeKey || `status:${payload.referenceCode}:${payload.status}`,
+  ).trim();
+  if (dedupeKey) {
+    const prevTs = sentStatusUpdateEmails.get(dedupeKey);
+    if (prevTs && now - prevTs < STATUS_EMAIL_DEDUPE_TTL_MS) {
+      return { sent: false, reason: 'duplicate_suppressed' };
+    }
+    sentStatusUpdateEmails.set(dedupeKey, now);
+  }
+
+  const isConfirmed = payload.status === 'confirmed';
+  const badgeText = isConfirmed ? 'CONFIRMED' : 'CANCELLED';
+  const badgeStyle = isConfirmed
+    ? 'background:#059669;color:#ffffff;'
+    : 'background:#dc2626;color:#ffffff;';
+  const headingText = isConfirmed
+    ? 'Your self-drive booking is confirmed!'
+    : 'Your booking has been cancelled';
+  const introText = isConfirmed
+    ? 'Great news — our manager has confirmed your vehicle reservation. Please bring your mandatory original documents at pickup and pay the rental fare directly at the hub.'
+    : 'Your booking reservation has been cancelled as requested or updated by our manager. If you have any questions or would like to rebook for different dates, please call or WhatsApp us anytime.';
+
+  const safeRef = escapeHtml(payload.referenceCode);
+  const safeName = escapeHtml(payload.customerName || 'Customer');
+  const safeVehicle = escapeHtml(payload.vehicleLabel || 'Self-Drive Vehicle');
+  const safePickup = escapeHtml(formatReadableDateTime(payload.pickupDateTime));
+  const safeReturn = escapeHtml(formatReadableDateTime(payload.dropoffDateTime));
+  const safeHub = escapeHtml(payload.pickupLocation || 'Somarasampettai Hub, Trichy');
+  const safeRent = escapeHtml(formatInrAmount(payload.rentAmount));
+
+  const subject = isConfirmed
+    ? `Booking CONFIRMED — ${payload.vehicleLabel} (${payload.referenceCode}) | GUNA Rent A Car`
+    : `Booking CANCELLED — ${payload.vehicleLabel} (${payload.referenceCode}) | GUNA Rent A Car`;
+
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:600px;margin:0 auto;background:#0b0908;color:#faf7f2;border-radius:16px;overflow:hidden;border:1px solid #ff8a2b33;">
+      <div style="padding:20px 24px;background:linear-gradient(135deg,#1d120a 0%,#0b0908 100%);border-bottom:1px solid #ff8a2b2b;">
+        <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#ffb86c;font-weight:700;">GUNA Rent A Car · Trichy</p>
+        <span style="display:inline-block;padding:4px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:0.08em;${badgeStyle}">${badgeText}</span>
+        <h1 style="margin:10px 0 0;font-size:20px;color:#faf7f2;">${escapeHtml(headingText)}</h1>
+        <p style="margin:6px 0 0;font-size:13px;color:#c9beb2;line-height:1.5;">Hi ${safeName}, ${escapeHtml(introText)}</p>
+      </div>
+      <div style="padding:20px 24px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;">
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;width:38%;">Booking Ref Code</td><td style="padding:8px 0;color:#ffb86c;font-weight:700;font-family:monospace;border-bottom:1px solid #ffffff12;">${safeRef}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Status</td><td style="padding:8px 0;border-bottom:1px solid #ffffff12;"><span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;${badgeStyle}">${badgeText}</span></td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Vehicle</td><td style="padding:8px 0;color:#faf7f2;font-weight:600;border-bottom:1px solid #ffffff12;">${safeVehicle}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Pickup Date &amp; Time</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safePickup}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Return Date &amp; Time</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safeReturn}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;border-bottom:1px solid #ffffff12;">Pickup Hub</td><td style="padding:8px 0;color:#faf7f2;border-bottom:1px solid #ffffff12;">${safeHub}</td></tr>
+          <tr><td style="padding:8px 0;color:#a89e96;">Estimated Rent</td><td style="padding:8px 0;color:#ffb86c;font-weight:700;font-size:15px;">${safeRent} (Pay at Pickup)</td></tr>
+        </table>
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid #ffffff14;font-size:12px;color:#a89e96;line-height:1.6;">
+          Need help? Call or WhatsApp <strong style="color:#ffb86c;">95976 83160</strong> / <strong style="color:#ffb86c;">98424 07150</strong><br/>
+          Email: <a href="mailto:gunaselfdrive@gmail.com" style="color:#ffb86c;text-decoration:none;">gunaselfdrive@gmail.com</a>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const text = [
+    `GUNA RENT A CAR — BOOKING ${badgeText}`,
+    `Hi ${payload.customerName || 'Customer'},`,
+    introText,
+    '',
+    `Booking Ref Code: ${payload.referenceCode}`,
+    `Status: ${badgeText}`,
+    `Vehicle: ${payload.vehicleLabel}`,
+    `Pickup: ${formatReadableDateTime(payload.pickupDateTime)}`,
+    `Return: ${formatReadableDateTime(payload.dropoffDateTime)}`,
+    `Pickup Hub: ${payload.pickupLocation}`,
+    `Estimated Rent: ${formatInrAmount(payload.rentAmount)} (Pay at Pickup)`,
+    '',
+    'Support: 95976 83160 / 98424 07150 | gunaselfdrive@gmail.com',
+  ].join('\n');
+
+  try {
+    const { smtpUser, smtpPass } = getSmtpCredentials();
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+
+    await transporter.sendMail({
+      from: `"GUNA Rent A Car" <${smtpUser}>`,
+      to: toEmail,
+      replyTo: OFFICIAL_GUNA_EMAIL,
+      subject,
+      text,
+      html,
+    });
+    return { sent: true };
+  } catch (err) {
+    if (dedupeKey) {
+      sentStatusUpdateEmails.delete(dedupeKey);
+    }
+    console.warn(
+      '[smtp] Booking status update email failed (non-blocking):',
+      err instanceof Error ? err.message : 'Unknown error',
+    );
+    return { sent: false, reason: 'smtp_error' };
+  }
+}
+

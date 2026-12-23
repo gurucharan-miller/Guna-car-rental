@@ -22,6 +22,10 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import {
+  AirportPickupStrip,
+  type AirportPickupSubmission,
+} from './components/AirportPickupStrip';
 import { BrandPreloader } from './components/BrandPreloader';
 import {
   COMPLIANCE_ROUTES,
@@ -36,6 +40,7 @@ import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { GunaLogoMark } from './components/GunaBrandMark';
 import { HeroShowcase } from './components/HeroShowcase';
 import { MyBookingsPage } from './components/MyBookingsPage';
+import { OfferBanner } from './components/OfferBanner';
 import { OutstationTripCalculator } from './components/OutstationTripCalculator';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
@@ -239,6 +244,7 @@ export default function App() {
   const [authModalReason, setAuthModalReason] = useState<string | null>(null);
   const [autoSearchSignal, setAutoSearchSignal] = useState(0);
   const [postAuthBookingSignal, setPostAuthBookingSignal] = useState(0);
+  const [offerBannerOffset, setOfferBannerOffset] = useState(0);
   const pendingSectionRef = useRef<string | null>(null);
   const pendingPostAuthActionRef = useRef<(() => void) | null>(null);
   const pendingBookingVehicleIdRef = useRef<string | null>(null);
@@ -297,7 +303,7 @@ export default function App() {
       setIsScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
 
       themedBlocks = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-theme]'));
-      const probeY = 56;
+      const probeY = 56 + offerBannerOffset;
       let detected: 'dark' | 'light' = storefrontPage === 'cars' ? 'light' : 'dark';
       for (const block of themedBlocks) {
         const rect = block.getBoundingClientRect();
@@ -326,7 +332,7 @@ export default function App() {
       window.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
     };
-  }, [routePath, routeHash, storefrontPage]);
+  }, [routePath, routeHash, storefrontPage, offerBannerOffset]);
 
   useEffect(() => {
     if (storefrontPage !== 'home') return;
@@ -486,6 +492,31 @@ export default function App() {
     setAutoSearchSignal((s) => s + 1);
   }
 
+  function handleAirportPickupSubmit({
+    vehicleId,
+    pickupDateTime,
+    flightNumber,
+  }: AirportPickupSubmission) {
+    const range = getDefaultDateTimeRange('daily', pickupDateTime);
+    setSelectedVehicleId(vehicleId);
+    setSearchCriteria((prev) => ({
+      ...prev,
+      rentPackage: 'daily',
+      seater: 'all',
+      pickupLocation: PICKUP_LOCATIONS[1],
+      pickupDateTime: range.pickup,
+      dropoffDateTime: range.dropoff,
+    }));
+    const trimmedFlight = flightNumber.trim();
+    setPrefilledNote(
+      trimmedFlight
+        ? `Flight: ${trimmedFlight} — Trichy Airport (TRZ) pickup`
+        : 'Trichy Airport (TRZ) pickup',
+    );
+    navigate('/cars');
+    setAutoSearchSignal((s) => s + 1);
+  }
+
   if (isAdminRoute(routePath, routeHash)) {
     return (
       <Suspense
@@ -532,9 +563,16 @@ export default function App() {
         {/* Non-blocking <1.2s Branded Initial Entrance Screen */}
         <BrandPreloader />
 
+        {/* Toggleable Festival / Seasonal Offer Banner (excluded on /admin routes) */}
+        <OfferBanner
+          onBookNow={() => navigate('/cars')}
+          onHeightChange={setOfferBannerOffset}
+        />
+
       {/* Adaptive Glass Pill Top Bar: strictly 3 zones separated by gap-8 */}
       <header
-        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
+        style={{ top: offerBannerOffset }}
+        className={`fixed inset-x-0 z-40 transition-all duration-300 ${
           isScrolled ? 'px-3 sm:px-6 pt-3' : 'px-0 pt-0'
         }`}
       >
@@ -884,7 +922,14 @@ export default function App() {
         </AnimatePresence>
       </header>
 
-      <main id="top">
+      <main
+        id="top"
+        style={
+          storefrontPage !== 'home' && offerBannerOffset > 0
+            ? { paddingTop: offerBannerOffset }
+            : undefined
+        }
+      >
         {storefrontPage === 'cars' ? (
           <FleetSection
             vehicles={vehicles}
@@ -1027,6 +1072,12 @@ export default function App() {
             <HowItWorksStepsGrid />
           </div>
         </section>
+
+        {/* Trichy Airport (TRZ) Flight Pickup Quick-Booking Strip */}
+        <AirportPickupStrip
+          vehicles={vehicles}
+          onReserveAirportPickup={handleAirportPickupSubmit}
+        />
 
         {/* FAQ Section — Crisp Light Individual Accordion Cards with Zero-Jank Grid Transition */}
         <section

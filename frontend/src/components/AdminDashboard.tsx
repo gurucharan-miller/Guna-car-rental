@@ -22,6 +22,7 @@ import {
   Bot,
   Car,
   Check,
+  CheckCircle2,
   Clock,
   CreditCard,
   Edit3,
@@ -35,6 +36,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Megaphone,
   MessageCircle,
   Navigation,
   Phone,
@@ -49,6 +51,7 @@ import {
   Trash2,
   Upload,
   Users,
+  XCircle,
 } from 'lucide-react';
 import {
   CONFIRMED_FLEET_PRESETS,
@@ -102,6 +105,12 @@ import {
 } from '../utils/rental';
 import { AdminSecurityPanel } from './AdminSecurityPanel';
 import { GunaLogoMark } from './GunaBrandMark';
+import {
+  DEFAULT_OFFER_BANNER,
+  type OfferBannerConfig,
+  readCachedOfferBanner,
+  writeCachedOfferBanner,
+} from './OfferBanner';
 import { StatsCard } from './StatsCard';
 
 interface AdminDashboardProps {
@@ -324,6 +333,7 @@ export function AdminDashboard({
   const [draftStatus, setDraftStatus] = useState<EnquiryStatus>('new');
   const [draftAdminNotes, setDraftAdminNotes] = useState('');
   const [savingEnquiry, setSavingEnquiry] = useState(false);
+  const [quickUpdatingEnquiryId, setQuickUpdatingEnquiryId] = useState<string | null>(null);
 
   // Fleet state
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
@@ -347,6 +357,18 @@ export function AdminDashboard({
   const [availabilityDraftAfter, setAvailabilityDraftAfter] = useState('');
   const [availabilityDraftNote, setAvailabilityDraftNote] = useState('');
   const [savingAvailabilityId, setSavingAvailabilityId] = useState<string | null>(null);
+
+  // Festival / Seasonal Offer Banner state
+  const [offerBannerEnabled, setOfferBannerEnabled] = useState<boolean>(
+    () => readCachedOfferBanner()?.enabled ?? DEFAULT_OFFER_BANNER.enabled,
+  );
+  const [offerBannerMessage, setOfferBannerMessage] = useState<string>(
+    () => readCachedOfferBanner()?.message ?? DEFAULT_OFFER_BANNER.message,
+  );
+  const [offerBannerCta, setOfferBannerCta] = useState<string>(
+    () => readCachedOfferBanner()?.ctaLabel ?? DEFAULT_OFFER_BANNER.ctaLabel,
+  );
+  const [savingOfferBanner, setSavingOfferBanner] = useState(false);
 
   const formCardRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -726,62 +748,244 @@ export function AdminDashboard({
     }
   }
 
+  async function triggerBookingStatusEmail(
+    enquiry: CustomerEnquiryRecord,
+    nextStatus: 'confirmed' | 'cancelled',
+  ): Promise<{ emailed: boolean; reason?: string }> {
+    const activeUser = auth.currentUser;
+    if (!activeUser) return { emailed: false, reason: 'not_signed_in' };
+    try {
+      const idToken = await activeUser.getIdToken();
+      const response = await fetch(
+        apiUrl(`/api/admin/enquiries/${encodeURIComponent(enquiry.id)}/status-email`),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            status: nextStatus,
+            referenceCode: enquiry.referenceCode,
+            customerName: enquiry.customerName,
+            customerEmail: enquiry.customerEmail,
+            vehicleLabel: enquiry.vehiclePreference,
+            pickupDateTime: enquiry.pickupDateTime,
+            dropoffDateTime: enquiry.dropoffDateTime,
+            pickupLocation: enquiry.pickupLocation,
+            rentAmount: enquiry.rentAmount ?? enquiry.estimatedTotal ?? 0,
+          }),
+        },
+      );
+      if (!response.ok) return { emailed: false, reason: 'request_failed' };
+      const data = (await response.json().catch(() => null)) as {
+        emailed?: boolean;
+        reason?: string;
+      } | null;
+      return { emailed: Boolean(data?.emailed), reason: data?.reason };
+    } catch {
+      return { emailed: false, reason: 'network_error' };
+    }
+  }
+
+  useEffect(() => {
+    if (!isAdminUser) return;
+    let active = true;
+    const loadOfferBannerConfig = async () => {
+      try {
+        const response = await fetch(apiUrl('/api/offer-banner'), { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = (await response.json()) as Partial<OfferBannerConfig>;
+        if (!active || typeof data.enabled !== 'boolean') return;
+        const next: OfferBannerConfig = {
+          enabled: data.enabled,
+          message:
+            typeof data.message === 'string' && data.message.trim()
+              ? data.message.trim()
+              : DEFAULT_OFFER_BANNER.message,
+          ctaLabel:
+            typeof data.ctaLabel === 'string' && data.ctaLabel.trim()
+              ? data.ctaLabel.trim()
+              : DEFAULT_OFFER_BANNER.ctaLabel,
+          updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+        };
+        setOfferBannerEnabled(next.enabled);
+        setOfferBannerMessage(next.message);
+        setOfferBannerCta(next.ctaLabel);
+        writeCachedOfferBanner(next);
+      } catch {
+        // Keep cached or default banner values gracefully
+      }
+    };
+    void loadOfferBannerConfig();
+    return () => {
+      active = false;
+    };
+  }, [isAdminUser]);
+
+  async function handleSaveOfferBanner(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleanMessage = sanitizeText(offerBannerMessage, 220) || DEFAULT_OFFER_BANNER.message;
+    const cleanCta = sanitizeText(offerBannerCta, 32) || DEFAULT_OFFER_BANNER.ctaLabel;
+    const nextLocal: OfferBannerConfig = {
+      enabled: offerBannerEnabled,
+      message: cleanMessage,
+      ctaLabel: cleanCta,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setSavingOfferBanner(true);
+    setErrorBanner(null);
+    setFeedbackMessage(null);
+
+    try {
+      const activeUser = auth.currentUser;
+      if (!activeUser) {
+        writeCachedOfferBanner(nextLocal);
+        window.dispatchEvent(new CustomEvent('guna:offer-banner-updated', { detail: nextLocal }));
+        setFeedbackMessage('Offer banner saved locally (sign in again to sync to server).');
+        return;
+      }
+
+      const idToken = await activeUser.getIdToken();
+      const response = await fetch(apiUrl('/api/admin/offer-banner'), {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          enabled: offerBannerEnabled,
+          message: cleanMessage,
+          ctaLabel: cleanCta,
+        }),
+      });
+
+      if (!response.ok) {
+        writeCachedOfferBanner(nextLocal);
+        window.dispatchEvent(new CustomEvent('guna:offer-banner-updated', { detail: nextLocal }));
+        setFeedbackMessage('Offer banner updated locally (server endpoint unavailable).');
+        return;
+      }
+
+      const data = (await response.json()) as { banner?: OfferBannerConfig };
+      const saved = data.banner ?? nextLocal;
+      setOfferBannerEnabled(saved.enabled);
+      setOfferBannerMessage(saved.message);
+      setOfferBannerCta(saved.ctaLabel);
+      writeCachedOfferBanner(saved);
+      window.dispatchEvent(new CustomEvent('guna:offer-banner-updated', { detail: saved }));
+      setFeedbackMessage(
+        saved.enabled
+          ? 'Festival offer banner saved & live on storefront!'
+          : 'Festival offer banner disabled & hidden on storefront.',
+      );
+    } catch {
+      writeCachedOfferBanner(nextLocal);
+      window.dispatchEvent(new CustomEvent('guna:offer-banner-updated', { detail: nextLocal }));
+      setFeedbackMessage('Offer banner saved locally (network offline).');
+    } finally {
+      setSavingOfferBanner(false);
+    }
+  }
+
+  async function applyEnquiryStatusUpdate(
+    enquiry: CustomerEnquiryRecord,
+    nextStatus: EnquiryStatus,
+    nextAdminNotes: string,
+  ): Promise<void> {
+    await updateDoc(doc(db, 'enquiries', enquiry.id), {
+      status: nextStatus,
+      adminNotes: sanitizeText(nextAdminNotes, 500),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Keep non-PII /bookingSlots/{enquiry.id} in sync for date-range double-booking prevention
+    const matchedVehicle = vehicles.find(
+      (v) =>
+        `${v.make} ${v.model}`.trim().toLowerCase() ===
+        enquiry.vehiclePreference.trim().toLowerCase(),
+    );
+    const slotVehicleId =
+      matchedVehicle?.id || generateSafeDocId(enquiry.vehiclePreference.toLowerCase());
+    const slotRef = doc(db, 'bookingSlots', enquiry.id);
+    const slotSnap = await getDoc(slotRef);
+
+    if (nextStatus === 'confirmed') {
+      if (slotSnap.exists()) {
+        await updateDoc(slotRef, {
+          vehicleId: slotVehicleId,
+          vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
+          pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
+          dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
+          status: 'active',
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(slotRef, {
+          vehicleId: slotVehicleId,
+          vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
+          pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
+          dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
+          status: 'active',
+          referenceCode: enquiry.referenceCode,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } else if ((nextStatus === 'completed' || nextStatus === 'cancelled') && slotSnap.exists()) {
+      await updateDoc(slotRef, {
+        status: 'released',
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  async function handleQuickStatusChange(
+    enquiry: CustomerEnquiryRecord,
+    nextStatus: 'confirmed' | 'cancelled',
+  ) {
+    setQuickUpdatingEnquiryId(enquiry.id);
+    setErrorBanner(null);
+    setFeedbackMessage(null);
+    try {
+      await applyEnquiryStatusUpdate(enquiry, nextStatus, enquiry.adminNotes || '');
+      const emailRes = await triggerBookingStatusEmail(enquiry, nextStatus);
+      setFeedbackMessage(
+        emailRes.emailed
+          ? 'Status updated & customer emailed'
+          : emailRes.reason === 'missing_customer_email'
+            ? `Status updated to ${STATUS_LABELS[nextStatus]} (no customer email on file).`
+            : `Status updated to ${STATUS_LABELS[nextStatus]} (email delivery skipped).`,
+      );
+      await loadEnquiries();
+    } catch (error) {
+      try {
+        handleFirestoreError(error, OperationType.UPDATE, `enquiries/${enquiry.id}`);
+      } catch {
+        setErrorBanner('Failed to update enquiry status.');
+      }
+    } finally {
+      setQuickUpdatingEnquiryId(null);
+    }
+  }
+
   async function handleSaveEnquiryUpdate(enquiry: CustomerEnquiryRecord) {
     setSavingEnquiry(true);
     setErrorBanner(null);
     setFeedbackMessage(null);
     try {
-      await updateDoc(doc(db, 'enquiries', enquiry.id), {
-        status: draftStatus,
-        adminNotes: sanitizeText(draftAdminNotes, 500),
-        updatedAt: serverTimestamp(),
-      });
-
-      // Keep non-PII /bookingSlots/{enquiry.id} in sync for date-range double-booking prevention
-      const matchedVehicle = vehicles.find(
-        (v) =>
-          `${v.make} ${v.model}`.trim().toLowerCase() ===
-          enquiry.vehiclePreference.trim().toLowerCase(),
-      );
-      const slotVehicleId =
-        matchedVehicle?.id || generateSafeDocId(enquiry.vehiclePreference.toLowerCase());
-      const slotRef = doc(db, 'bookingSlots', enquiry.id);
-      const slotSnap = await getDoc(slotRef);
-
-      if (draftStatus === 'confirmed') {
-        if (slotSnap.exists()) {
-          await updateDoc(slotRef, {
-            vehicleId: slotVehicleId,
-            vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
-            pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
-            dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
-            status: 'active',
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(slotRef, {
-            vehicleId: slotVehicleId,
-            vehicleLabel: sanitizeText(enquiry.vehiclePreference, 100),
-            pickupDateTime: sanitizeText(enquiry.pickupDateTime, 40),
-            dropoffDateTime: sanitizeText(enquiry.dropoffDateTime, 40),
-            status: 'active',
-            referenceCode: enquiry.referenceCode,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      } else if (
-        (draftStatus === 'completed' || draftStatus === 'cancelled') &&
-        slotSnap.exists()
-      ) {
-        await updateDoc(slotRef, {
-          status: 'released',
-          updatedAt: serverTimestamp(),
-        });
+      const statusChanged = enquiry.status !== draftStatus;
+      await applyEnquiryStatusUpdate(enquiry, draftStatus, draftAdminNotes);
+      let emailMessage = `Updated enquiry ${enquiry.referenceCode}.`;
+      if (statusChanged && (draftStatus === 'confirmed' || draftStatus === 'cancelled')) {
+        const emailRes = await triggerBookingStatusEmail(enquiry, draftStatus);
+        emailMessage = emailRes.emailed
+          ? 'Status updated & customer emailed'
+          : `Updated enquiry ${enquiry.referenceCode}.`;
       }
-
       setEditingEnquiryId(null);
-      setFeedbackMessage(`Updated enquiry ${enquiry.referenceCode}.`);
+      setFeedbackMessage(emailMessage);
       await loadEnquiries();
     } catch (error) {
       try {
@@ -2128,6 +2332,151 @@ export function AdminDashboard({
             gradient="from-[#E86614] to-[#9E3506]"
           />
         </div>
+
+        {/* Festival / Seasonal Offer Banner Control Card */}
+        <section
+          id="offer-banner-panel"
+          aria-label="Festival Offer Banner Settings"
+          className="obsidian-bento-glow rounded-3xl p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center shrink-0 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
+                <Megaphone className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold text-[#FF9A3C] tracking-wide">
+                    Storefront Announcement Strip
+                  </p>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      offerBannerEnabled
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                        : 'bg-white/10 text-[#A89E96] border-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        offerBannerEnabled ? 'bg-emerald-400' : 'bg-[#8F857D]'
+                      }`}
+                    />
+                    <span>{offerBannerEnabled ? 'Enabled' : 'Disabled'}</span>
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-[#FAF7F2] mt-0.5">
+                  Festival Offer Banner
+                </h2>
+                <p className="text-xs text-[#A89E96] mt-0.5">
+                  Toggle the top announcement bar on the storefront and customize the seasonal promo
+                  text anytime.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={offerBannerEnabled}
+              onClick={() => setOfferBannerEnabled((prev) => !prev)}
+              className={`relative inline-flex h-8 w-14 items-center rounded-full border transition-colors shrink-0 cursor-pointer ${
+                offerBannerEnabled
+                  ? 'bg-[#FF8A2B] border-[#FFB86C]/60'
+                  : 'bg-[#1B1714] border-white/20'
+              }`}
+              aria-label="Toggle Festival Offer Banner"
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full bg-[#070707] shadow transition-transform ${
+                  offerBannerEnabled ? 'translate-x-7' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <form onSubmit={(e) => void handleSaveOfferBanner(e)} className="space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+              <div className="lg:col-span-8">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="admin-offer-banner-message"
+                    className="text-xs font-semibold text-[#D6CBC0]"
+                  >
+                    Banner Message
+                  </label>
+                  <span className="text-[11px] font-mono text-[#8F857D]">
+                    {offerBannerMessage.length}/220
+                  </span>
+                </div>
+                <input
+                  id="admin-offer-banner-message"
+                  type="text"
+                  maxLength={220}
+                  value={offerBannerMessage}
+                  onChange={(e) => setOfferBannerMessage(e.target.value)}
+                  placeholder={DEFAULT_OFFER_BANNER.message}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-sm text-[#FAF7F2] placeholder:text-[#6E655D] focus:outline-none focus:border-[#FF8A2B] transition-colors"
+                />
+              </div>
+
+              <div className="lg:col-span-2">
+                <label
+                  htmlFor="admin-offer-banner-cta"
+                  className="block text-xs font-semibold text-[#D6CBC0] mb-1.5"
+                >
+                  Button Label
+                </label>
+                <input
+                  id="admin-offer-banner-cta"
+                  type="text"
+                  maxLength={32}
+                  value={offerBannerCta}
+                  onChange={(e) => setOfferBannerCta(e.target.value)}
+                  placeholder="Book Now"
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-sm text-[#FAF7F2] placeholder:text-[#6E655D] focus:outline-none focus:border-[#FF8A2B] transition-colors"
+                />
+              </div>
+
+              <div className="lg:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingOfferBanner}
+                  className="btn-amber-pill w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                >
+                  {savingOfferBanner ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Save Banner</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {offerBannerEnabled && (
+              <div className="rounded-xl bg-[#070707] border border-[#FF8A2B]/30 px-3.5 py-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8F857D]">
+                  Live Preview
+                </span>
+                <span className="text-xs font-semibold text-[#FFB86C]">
+                  {offerBannerMessage.trim() || DEFAULT_OFFER_BANNER.message}
+                </span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FF8A2B] text-[#070707]">
+                  {(offerBannerCta.trim() || DEFAULT_OFFER_BANNER.ctaLabel).replace(
+                    /\s*→\s*$/,
+                    '',
+                  )}{' '}
+                  →
+                </span>
+              </div>
+            )}
+          </form>
+        </section>
 
         {/* Always-On Live Fleet GPS Tracking (WheelsEye Pull API v1 + Per-Car Share Links) */}
         <section
@@ -3584,6 +3933,42 @@ export function AdminDashboard({
                           </div>
 
                           <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2">
+                            {!isEditing && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    quickUpdatingEnquiryId === item.id ||
+                                    item.status === 'confirmed'
+                                  }
+                                  onClick={() => void handleQuickStatusChange(item, 'confirmed')}
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                                >
+                                  {quickUpdatingEnquiryId === item.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{item.status === 'confirmed' ? 'Confirmed' : 'Confirm'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    quickUpdatingEnquiryId === item.id ||
+                                    item.status === 'cancelled'
+                                  }
+                                  onClick={() => void handleQuickStatusChange(item, 'cancelled')}
+                                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-red-600 hover:bg-red-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                                >
+                                  {quickUpdatingEnquiryId === item.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{item.status === 'cancelled' ? 'Cancelled' : 'Cancel'}</span>
+                                </button>
+                              </div>
+                            )}
                             {(() => {
                               const waUrl = buildAdminWhatsAppCustomerUrl(item);
                               if (!waUrl) return null;

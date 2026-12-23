@@ -27,6 +27,7 @@ import {
   normalizeEmail,
   sendBookingConfirmationEmail,
   sendAdminBookingAlertEmail,
+  sendBookingStatusUpdateEmail,
   sendCustomerSignInAlertEmail,
   sendPasswordResetOtpEmail,
   verifyPasswordResetOtp,
@@ -986,6 +987,216 @@ app.get('/api/fleet/availability', async (req: Request, res: Response) => {
     res.status(502).json({ error: 'Unable to check fleet date availability right now.' });
   }
 });
+
+// Lightweight public non-PII booked date ranges & single-vehicle overlap check
+// Strictly exposes NO customer names, phones, or emails.
+app.get('/api/availability', async (req: Request, res: Response) => {
+  const vehicleId = sanitizeText(String(req.query.vehicleId || ''), 120);
+  const pickup = sanitizeText(String(req.query.pickup || req.query.pickupDateTime || ''), 40);
+  const dropoff = sanitizeText(String(req.query.dropoff || req.query.dropoffDateTime || ''), 40);
+
+  try {
+    const activeSlots = await fetchActiveBookingSlotsFromFirestore(firebaseConfig);
+    const filteredSlots = vehicleId
+      ? activeSlots.filter((s) => s.vehicleId === vehicleId)
+      : activeSlots;
+
+    const bookedRanges = filteredSlots.map((slot) => ({
+      vehicleId: slot.vehicleId,
+      pickupDateTime: slot.pickupDateTime,
+      dropoffDateTime: slot.dropoffDateTime,
+    }));
+
+    if (
+      vehicleId &&
+      pickup &&
+      dropoff &&
+      !Number.isNaN(Date.parse(pickup)) &&
+      !Number.isNaN(Date.parse(dropoff))
+    ) {
+      const vehicles = await fetchPublishedVehiclesFromFirestore(firebaseConfig);
+      const vehicle = vehicles.find((v) => v.id === vehicleId);
+      if (vehicle) {
+        const dateAvail = evaluateDateRangeVehicleAvailability(
+          vehicle,
+          activeSlots,
+          pickup,
+          dropoff,
+        );
+        res.json({
+          vehicleId,
+          bookedRanges,
+          totalUnits: dateAvail.totalUnits,
+          bookedUnits: dateAvail.bookedUnits,
+          remainingUnits: dateAvail.remainingUnits,
+          isAvailable: dateAvail.isAvailableForDates,
+        });
+        return;
+      }
+    }
+
+    res.json({
+      vehicleId: vehicleId || null,
+      bookedRanges,
+    });
+  } catch {
+    res.status(502).json({ error: 'Unable to check availability right now.' });
+  }
+});
+
+// Admin-protected endpoint to email the customer when a booking is Confirmed or Cancelled
+app.post(
+  '/api/admin/enquiries/:id/status-email',
+  requireFirebaseAuth,
+  async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser;
+    const idToken = req.authIdToken;
+    if (!user || !idToken || !(await isAuthorizedAdmin(user, idToken))) {
+      res.status(403).json({ error: 'Admin access required.' });
+      return;
+    }
+
+    const enquiryId = sanitizeText(String(req.params.id || ''), 120);
+    const body = (req.body || {}) as {
+      status?: unknown;
+      referenceCode?: unknown;
+      customerName?: unknown;
+      customerEmail?: unknown;
+      vehicleLabel?: unknown;
+      pickupDateTime?: unknown;
+      dropoffDateTime?: unknown;
+      pickupLocation?: unknown;
+      rentAmount?: unknown;
+    };
+
+    const status = body.status === 'confirmed' || body.status === 'cancelled' ? body.status : null;
+    if (!enquiryId || !status) {
+      res.status(400).json({ error: 'Valid enquiry id and status (confirmed or cancelled) required.' });
+      return;
+    }
+
+    const referenceCode = sanitizeText(String(body.referenceCode || ''), 40);
+    const customerName = sanitizeText(String(body.customerName || 'Customer'), 100);
+    const customerEmail = sanitizeText(String(body.customerEmail || ''), 120);
+    const vehicleLabel = sanitizeText(String(body.vehicleLabel || 'Self-Drive Vehicle'), 100);
+    const pickupDateTime = sanitizeText(String(body.pickupDateTime || ''), 40);
+    const dropoffDateTime = sanitizeText(String(body.dropoffDateTime || ''), 40);
+    const pickupLocation = sanitizeText(String(body.pickupLocation || ''), 160);
+    const rentAmount = Math.max(0, Math.round(Number(body.rentAmount) || 0));
+
+    if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+      res.json({ ok: true, emailed: false, reason: 'missing_customer_email' });
+      return;
+    }
+
+    const result = await sendBookingStatusUpdateEmail({
+      dedupeKey: `admin-status:${enquiryId}:${status}`,
+      referenceCode,
+      status,
+      customerName,
+      customerEmail,
+      vehicleLabel,
+      pickupDateTime,
+      dropoffDateTime,
+      pickupLocation,
+      rentAmount,
+    });
+
+    res.json({
+      ok: true,
+      emailed: result.sent,
+      reason: result.reason,
+    });
+  },
+);
+
+interface OfferBannerConfig {
+  enabled: boolean;
+  message: string;
+  ctaLabel: string;
+  updatedAt: string;
+}
+
+const DEFAULT_OFFER_BANNER: OfferBannerConfig = {
+  enabled: true,
+  message:
+    '🎉 New Year & Pongal Self-Drive Bookings Open — Flat 10% OFF on 4+ Days! Book with Pay at Pickup.',
+  ctaLabel: 'Book Now →',
+  updatedAt: '',
+};
+
+const offerBannerFilePath = path.join(uploadsDir, 'offer-banner.json');
+
+function readOfferBannerConfig(): OfferBannerConfig {
+  try {
+    if (!fs.existsSync(offerBannerFilePath)) {
+      return { ...DEFAULT_OFFER_BANNER };
+    }
+    const raw = fs.readFileSync(offerBannerFilePath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<OfferBannerConfig>;
+    const message = sanitizeText(String(parsed.message ?? ''), 220);
+    const ctaLabel = sanitizeText(String(parsed.ctaLabel ?? ''), 32);
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : DEFAULT_OFFER_BANNER.enabled,
+      message: message || DEFAULT_OFFER_BANNER.message,
+      ctaLabel: ctaLabel || DEFAULT_OFFER_BANNER.ctaLabel,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    };
+  } catch {
+    return { ...DEFAULT_OFFER_BANNER };
+  }
+}
+
+function writeOfferBannerConfig(next: OfferBannerConfig): void {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  const tempPath = `${offerBannerFilePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(next, null, 2), 'utf8');
+  fs.renameSync(tempPath, offerBannerFilePath);
+}
+
+app.get('/api/offer-banner', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(readOfferBannerConfig());
+});
+
+app.put(
+  '/api/admin/offer-banner',
+  requireFirebaseAuth,
+  async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser;
+    const idToken = req.authIdToken;
+    if (!user || !idToken || !(await isAuthorizedAdmin(user, idToken))) {
+      res.status(403).json({ error: 'Admin access required.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      enabled?: unknown;
+      message?: unknown;
+      ctaLabel?: unknown;
+    };
+
+    const enabled = typeof body.enabled === 'boolean' ? body.enabled : DEFAULT_OFFER_BANNER.enabled;
+    const rawMessage = sanitizeText(String(body.message ?? ''), 220);
+    const message = rawMessage || DEFAULT_OFFER_BANNER.message;
+    const ctaLabel =
+      sanitizeText(String(body.ctaLabel ?? ''), 32) || DEFAULT_OFFER_BANNER.ctaLabel;
+
+    const nextConfig: OfferBannerConfig = {
+      enabled,
+      message,
+      ctaLabel,
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      writeOfferBannerConfig(nextConfig);
+      res.json({ ok: true, banner: nextConfig });
+    } catch {
+      res.status(500).json({ error: 'Could not save offer banner configuration.' });
+    }
+  },
+);
 
 app.post('/api/enquiries', async (req: Request, res: Response) => {
   const clientKey = req.ip || 'unknown';
