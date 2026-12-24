@@ -556,7 +556,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#050403] text-[#FAF7F2]">
+      <div className="min-h-screen bg-[#050403] text-[#FAF7F2] overflow-x-hidden">
         {/* Top 2.5px GPU-Composited Scroll Reading Progress Bar */}
         <ScrollProgressBar />
 
@@ -579,17 +579,17 @@ export default function App() {
         <div
           className={`mx-auto transition-all duration-300 ${
             isScrolled
-              ? `max-w-5xl rounded-full px-5 sm:px-6 h-16 ${
+              ? `max-w-5xl rounded-full px-4 sm:px-6 h-14 sm:h-16 ${
                   isLightNav ? 'nav-pill-light' : 'nav-pill-dark'
                 }`
-              : `max-w-7xl px-6 sm:px-8 h-20 ${
+              : `max-w-7xl px-4 sm:px-8 h-16 sm:h-20 ${
                   isLightNav
                     ? 'bg-[#FAFAFA]/92 backdrop-blur-md border-b border-black/[0.06]'
                     : mobileMenuOpen
                       ? 'bg-[#050403]/92 backdrop-blur-md border-b border-[#FF8A2B]/15'
                       : 'bg-gradient-to-b from-[#050403]/85 via-[#050403]/35 to-transparent'
                 }`
-          } flex items-center justify-between gap-8`}
+          } flex items-center justify-between gap-4 sm:gap-8`}
         >
           {/* Zone 1: Single-element Official GUNA Logo Mark */}
           <a
@@ -783,82 +783,36 @@ export default function App() {
 
         <AnimatePresence>
           {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className={`md:hidden mt-2 mx-auto max-w-5xl rounded-2xl px-6 py-4 space-y-3 border ${
-                isLightNav
-                  ? 'bg-white/96 backdrop-blur-md border-black/[0.08] text-[#16120F] shadow-xl'
-                  : 'bg-[#0C0907]/98 backdrop-blur-md border-[#FF8A2B]/18 text-[#E7DED4] shadow-2xl'
-              }`}
-            >
-              <div className="flex flex-col space-y-1.5 text-sm font-medium">
-                <a
-                  href="/"
-                  onClick={(e) => handleInternalLinkClick(e, '/')}
-                  aria-current={storefrontPage === 'home' ? 'page' : undefined}
-                  className={`py-2 px-3 rounded-xl transition-colors ${
-                    storefrontPage === 'home'
-                      ? isLightNav
-                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
-                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
-                      : isLightNav
-                        ? 'hover:text-[#D95B0E]'
-                        : 'hover:text-[#FFB86C]'
-                  }`}
-                >
-                  Home
-                </a>
-                <a
-                  href="/cars"
-                  onClick={(e) => handleInternalLinkClick(e, '/cars')}
-                  aria-current={storefrontPage === 'cars' ? 'page' : undefined}
-                  className={`py-2 px-3 rounded-xl transition-colors ${
-                    storefrontPage === 'cars'
-                      ? isLightNav
-                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
-                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
-                      : isLightNav
-                        ? 'hover:text-[#D95B0E]'
-                        : 'hover:text-[#FFB86C]'
-                  }`}
-                >
-                  Search Cars
-                </a>
-                <a
-                  href="/rates"
-                  onClick={(e) => handleInternalLinkClick(e, '/rates')}
-                  aria-current={storefrontPage === 'rates' ? 'page' : undefined}
-                  className={`py-2 px-3 rounded-xl transition-colors ${
-                    storefrontPage === 'rates'
-                      ? isLightNav
-                        ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
-                        : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
-                      : isLightNav
-                        ? 'hover:text-[#D95B0E]'
-                        : 'hover:text-[#FFB86C]'
-                  }`}
-                >
-                  Rates &amp; Terms
-                </a>
-                <a
-                  href="/#contact"
-                  onClick={(e) => handleSectionLinkClick(e, 'contact')}
-                  className={`py-2 px-3 rounded-xl transition-colors ${
-                    isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
-                  }`}
-                >
-                  Contact
-                </a>
-                {customerUser && (
+            <>
+              <motion.div
+                key="mobile-menu-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-hidden="true"
+                className="md:hidden fixed inset-0 z-30 bg-black/55 backdrop-blur-[2px]"
+              />
+              <motion.div
+                key="mobile-menu-panel"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className={`md:hidden relative z-40 mt-2 mx-3 sm:mx-auto max-w-5xl rounded-2xl px-4 py-4 space-y-3 border ${
+                  isLightNav
+                    ? 'bg-white/98 backdrop-blur-md border-black/[0.08] text-[#16120F] shadow-xl'
+                    : 'bg-[#0C0907]/98 backdrop-blur-md border-[#FF8A2B]/22 text-[#E7DED4] shadow-2xl'
+                }`}
+              >
+                <div className="flex flex-col space-y-1 text-sm font-medium">
                   <a
-                    href="/my-bookings"
-                    onClick={(e) => handleInternalLinkClick(e, '/my-bookings')}
-                    aria-current={storefrontPage === 'my-bookings' ? 'page' : undefined}
-                    className={`py-2 px-3 rounded-xl transition-colors ${
-                      storefrontPage === 'my-bookings'
+                    href="/"
+                    onClick={(e) => handleInternalLinkClick(e, '/')}
+                    aria-current={storefrontPage === 'home' ? 'page' : undefined}
+                    className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl transition-colors ${
+                      storefrontPage === 'home'
                         ? isLightNav
                           ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
                           : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
@@ -867,57 +821,116 @@ export default function App() {
                           : 'hover:text-[#FFB86C]'
                     }`}
                   >
-                    My Bookings
+                    Home
                   </a>
-                )}
-              </div>
-              <div className="pt-2 border-t border-current/10 space-y-2.5">
-                {customerUser ? (
-                  <div
-                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
-                      isLightNav
-                        ? 'bg-[#FAF8F5] border-black/[0.08] text-[#1C1714]'
-                        : 'bg-white/[0.04] border-white/[0.1] text-[#FAF7F2]'
+                  <a
+                    href="/cars"
+                    onClick={(e) => handleInternalLinkClick(e, '/cars')}
+                    aria-current={storefrontPage === 'cars' ? 'page' : undefined}
+                    className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl transition-colors ${
+                      storefrontPage === 'cars'
+                        ? isLightNav
+                          ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                          : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                        : isLightNav
+                          ? 'hover:text-[#D95B0E]'
+                          : 'hover:text-[#FFB86C]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <UserIcon className="w-3.5 h-3.5 text-[#FF8A2B] shrink-0" aria-hidden="true" />
-                      <span className="truncate font-medium">
-                        {customerUser.displayName || customerUser.email}
-                      </span>
+                    Search Cars
+                  </a>
+                  <a
+                    href="/rates"
+                    onClick={(e) => handleInternalLinkClick(e, '/rates')}
+                    aria-current={storefrontPage === 'rates' ? 'page' : undefined}
+                    className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl transition-colors ${
+                      storefrontPage === 'rates'
+                        ? isLightNav
+                          ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                          : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                        : isLightNav
+                          ? 'hover:text-[#D95B0E]'
+                          : 'hover:text-[#FFB86C]'
+                    }`}
+                  >
+                    Rates &amp; Terms
+                  </a>
+                  <a
+                    href="/#contact"
+                    onClick={(e) => handleSectionLinkClick(e, 'contact')}
+                    className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl transition-colors ${
+                      isLightNav ? 'hover:text-[#D95B0E]' : 'hover:text-[#FFB86C]'
+                    }`}
+                  >
+                    Contact
+                  </a>
+                  {customerUser && (
+                    <a
+                      href="/my-bookings"
+                      onClick={(e) => handleInternalLinkClick(e, '/my-bookings')}
+                      aria-current={storefrontPage === 'my-bookings' ? 'page' : undefined}
+                      className={`min-h-[44px] flex items-center py-2 px-3.5 rounded-xl transition-colors ${
+                        storefrontPage === 'my-bookings'
+                          ? isLightNav
+                            ? 'bg-[#FFF3E8] text-[#D95B0E] font-semibold'
+                            : 'bg-[#FF8A2B]/14 text-[#FFB86C] font-semibold'
+                          : isLightNav
+                            ? 'hover:text-[#D95B0E]'
+                            : 'hover:text-[#FFB86C]'
+                      }`}
+                    >
+                      My Bookings
+                    </a>
+                  )}
+                </div>
+                <div className="pt-2.5 border-t border-current/10 space-y-2.5">
+                  {customerUser ? (
+                    <div
+                      className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs ${
+                        isLightNav
+                          ? 'bg-[#FAF8F5] border-black/[0.08] text-[#1C1714]'
+                          : 'bg-white/[0.04] border-white/[0.1] text-[#FAF7F2]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserIcon className="w-4 h-4 text-[#FF8A2B] shrink-0" aria-hidden="true" />
+                        <span className="truncate font-medium">
+                          {customerUser.displayName || customerUser.email}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCustomerSignOut()}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#FF8A2B]/15 text-[#FF8A2B] font-semibold shrink-0 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Sign Out</span>
+                      </button>
                     </div>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => void handleCustomerSignOut()}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FF8A2B]/15 text-[#FF8A2B] font-semibold shrink-0 cursor-pointer"
+                      onClick={() => openAuthModal()}
+                      className={`w-full min-h-[44px] py-2.5 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 border cursor-pointer ${
+                        isLightNav
+                          ? 'bg-white border-black/[0.12] text-[#1C1714]'
+                          : 'bg-white/[0.06] border-white/[0.14] text-[#FAF7F2]'
+                      }`}
                     >
-                      <LogOut className="w-3 h-3" aria-hidden="true" />
-                      <span>Sign Out</span>
+                      <LogIn className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
+                      <span>Sign In / Create Account</span>
                     </button>
-                  </div>
-                ) : (
+                  )}
                   <button
                     type="button"
-                    onClick={() => openAuthModal()}
-                    className={`w-full py-2.5 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 border cursor-pointer ${
-                      isLightNav
-                        ? 'bg-white border-black/[0.12] text-[#1C1714]'
-                        : 'bg-white/[0.06] border-white/[0.14] text-[#FAF7F2]'
-                    }`}
+                    onClick={() => navigate('/cars')}
+                    className="btn-amber-pill w-full min-h-[44px] py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
                   >
-                    <LogIn className="w-3.5 h-3.5 text-[#FF8A2B]" aria-hidden="true" />
-                    <span>Sign In / Create Account</span>
+                    Book Now
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate('/cars')}
-                  className="btn-amber-pill w-full py-2.5 text-xs font-semibold tracking-wide cursor-pointer"
-                >
-                  Book Now
-                </button>
-              </div>
-            </motion.div>
+                </div>
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
       </header>
@@ -972,22 +985,22 @@ export default function App() {
             <section
               id="destinations"
               data-nav-theme="light"
-              className="relative py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
+              className="relative py-12 sm:py-16 lg:py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
             >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[720px] h-[260px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,146,56,0.12)_0%,transparent_72%)] blur-2xl"
           />
-          <div className="relative max-w-7xl mx-auto px-6">
-            <MaskedReveal className="max-w-2xl mx-auto text-center mb-14">
-              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2.5">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
+            <MaskedReveal className="max-w-2xl mx-auto text-center mb-10 sm:mb-14">
+              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2">
                 South India Road Trips
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0B0908]">
+              <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold tracking-tight text-[#0B0908]">
                 Popular self-drive routes{' '}
                 <span className="text-[#766D66]">starting from Trichy</span>
               </h2>
-              <p className="mt-4 text-base text-[#5A524C] leading-relaxed">
+              <p className="mt-3 sm:mt-4 text-sm sm:text-base text-[#5A524C] leading-relaxed">
                 From hill-station hairpins to coastal temple towns, pick a destination below to
                 pre-fill your enquiry note.
               </p>
@@ -1052,18 +1065,18 @@ export default function App() {
         <section
           id="how-it-works"
           data-nav-theme="dark"
-          className="relative py-24 bg-[#050403] border-b border-white/[0.08] overflow-x-clip"
+          className="relative py-12 sm:py-16 lg:py-24 bg-[#050403] border-b border-white/[0.08] overflow-x-clip"
         >
           <div
             aria-hidden="true"
             className="amber-diagonal-beam absolute -top-20 -left-32 w-[560px] h-[480px] opacity-35 mix-blend-screen"
           />
-          <div className="relative z-10 max-w-7xl mx-auto px-6">
-            <MaskedReveal className="max-w-2xl mx-auto text-center mb-14">
-              <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2.5">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
+            <MaskedReveal className="max-w-2xl mx-auto text-center mb-10 sm:mb-14">
+              <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2">
                 Simple Handover Process
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF7F2]">
+              <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold tracking-tight text-[#FAF7F2]">
                 Four clear steps{' '}
                 <span className="text-[#8F857D]">from search to highway</span>
               </h2>
@@ -1082,14 +1095,14 @@ export default function App() {
         {/* FAQ Section — Crisp Light Individual Accordion Cards with Zero-Jank Grid Transition */}
         <section
           data-nav-theme="light"
-          className="py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
+          className="py-12 sm:py-16 lg:py-24 bg-[#FAFAFA] text-[#0B0908] border-b border-black/[0.08] overflow-x-clip"
         >
-          <div className="max-w-3xl mx-auto px-6">
-            <MaskedReveal className="text-center mb-12">
-              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2.5">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6">
+            <MaskedReveal className="text-center mb-8 sm:mb-12">
+              <p className="text-xs sm:text-sm font-semibold text-[#D95B0E] tracking-wide mb-2">
                 Common Questions
               </p>
-              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0B0908]">
+              <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold tracking-tight text-[#0B0908]">
                 Everything to know{' '}
                 <span className="text-[#766D66]">before pick-up</span>
               </h2>
@@ -1151,15 +1164,15 @@ export default function App() {
         <section
           id="contact"
           data-nav-theme="dark"
-          className="py-24 bg-[#050403] text-[#FAF7F2] overflow-x-clip"
+          className="py-12 sm:py-16 lg:py-24 bg-[#050403] text-[#FAF7F2] overflow-x-clip"
         >
-          <div className="max-w-7xl mx-auto px-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
             <ContactHorizonBanner>
               <MaskedReveal className="max-w-2xl mx-auto">
-                <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-3">
+                <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2.5">
                   Contact Us
                 </p>
-                <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF7F2]">
+                <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold tracking-tight text-[#FAF7F2]">
                   {BUSINESS_INFO.brandName}
                 </h2>
                 <p className="mt-2.5 text-sm font-medium text-[#D6CBC0]">
@@ -1284,7 +1297,7 @@ export default function App() {
       {/* Glowing Warm-Amber Framed Footer Banner */}
       <footer
         data-nav-theme="dark"
-        className="bg-[#050403] text-[#C9BEB2] px-4 sm:px-6 pb-10 pt-2 overflow-x-clip"
+        className="bg-[#050403] text-[#C9BEB2] px-4 sm:px-6 pb-24 sm:pb-10 pt-2 overflow-x-clip"
       >
         <motion.div
           initial={{ opacity: 0, y: 18 }}

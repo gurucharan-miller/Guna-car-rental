@@ -48,24 +48,24 @@ export function AirportPickupStrip({
   return (
     <section
       aria-label="Trichy Airport (TRZ) Flight Pickup Quick Booking"
-      className="relative bg-[#070707] text-[#FAF7F2] py-14 sm:py-16 border-b border-white/[0.08] overflow-x-clip"
+      className="relative bg-[#070707] text-[#FAF7F2] py-10 sm:py-16 border-b border-white/[0.08] overflow-x-clip"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-20 right-1/4 w-[480px] h-[220px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,138,43,0.14)_0%,transparent_72%)] blur-2xl"
       />
-      <div className="relative max-w-7xl mx-auto px-6">
-        <div className="obsidian-bento-glow rounded-3xl p-6 sm:p-8 border border-[#FF8A2B]/25 bg-[#0C0907]/95">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center shrink-0 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="obsidian-bento-glow rounded-3xl p-4 sm:p-8 border border-[#FF8A2B]/25 bg-[#0C0907]/95">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 mb-5 sm:mb-6">
+            <div className="flex items-start gap-3 sm:gap-3.5">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#FF8A2B]/14 border border-[#FF8A2B]/35 text-[#FF8A2B] flex items-center justify-center shrink-0 shadow-[0_0_20px_-6px_rgba(242,107,29,0.55)]">
                 <PlaneLanding className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-xs font-semibold text-[#FFB86C] tracking-wide">
                   Trichy International Airport (TRZ)
                 </p>
-                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#FAF7F2] mt-0.5">
+                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-[#FAF7F2] mt-0.5">
                   Flying into Trichy Airport (TRZ)?
                 </h2>
                 <p className="text-xs sm:text-sm text-[#B8ADA2] mt-1">
@@ -103,7 +103,7 @@ export function AirportPickupStrip({
                   value={flightNumber}
                   onChange={(e) => setFlightNumber(e.target.value)}
                   placeholder="e.g., 6E 7124 or IX 612"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-sm text-[#FAF7F2] placeholder:text-[#6E655D] focus:outline-none focus:border-[#FF8A2B] transition-colors uppercase"
+                  className="w-full min-h-[44px] min-w-0 max-w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-base sm:text-sm text-[#FAF7F2] placeholder:text-[#6E655D] focus:outline-none focus:border-[#FF8A2B] transition-colors uppercase"
                 />
               </div>
             </div>
@@ -127,7 +127,7 @@ export function AirportPickupStrip({
                   value={arrivalDateTime}
                   onChange={(e) => setArrivalDateTime(e.target.value)}
                   required
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-sm text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] transition-colors [color-scheme:dark]"
+                  className="w-full min-h-[44px] min-w-0 max-w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-base sm:text-sm text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] transition-colors [color-scheme:dark]"
                 />
               </div>
             </div>
@@ -149,7 +149,7 @@ export function AirportPickupStrip({
                   id="trz-preferred-car"
                   value={effectiveCarId}
                   onChange={(e) => setSelectedCarId(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-sm text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] transition-colors"
+                  className="w-full min-h-[44px] min-w-0 max-w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#070707] border border-white/[0.14] text-base sm:text-sm text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] transition-colors"
                 >
                   {vehicles.map((vehicle) => (
                     <option key={vehicle.id} value={vehicle.id} className="bg-[#0C0907]">
@@ -164,7 +164,7 @@ export function AirportPickupStrip({
             <div className="lg:col-span-3">
               <button
                 type="submit"
-                className="btn-amber-pill w-full px-4 py-2.5 text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                className="btn-amber-pill w-full min-h-[46px] px-4 py-2.5 text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <span>Reserve Airport Pickup</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

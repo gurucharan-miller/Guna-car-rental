@@ -13,12 +13,19 @@
     color: #faf7f2;
     background-color: #050403;
     color-scheme: dark;
+    overflow-x: hidden;
   }
 
   body {
     background-color: #050403;
     color: #faf7f2;
     overflow-x: hidden;
+  }
+
+  input[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
   }
 
   h1, h2, h3, h4 {
@@ -419,4 +426,13 @@
 .ai-pulse-ring {
   animation: ai-launcher-pulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   will-change: transform, opacity;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

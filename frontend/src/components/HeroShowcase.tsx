@@ -90,7 +90,7 @@ export function HeroShowcase({
     <section
       ref={heroRef}
       data-nav-theme="dark"
-      className="relative w-full min-h-[85vh] lg:min-h-screen bg-[#070707] text-[#FFFFFF] overflow-hidden flex flex-col justify-between"
+      className="relative w-full min-h-[max(560px,82svh)] lg:min-h-screen bg-[#070707] text-[#FFFFFF] overflow-hidden flex flex-col justify-between"
     >
       {/* Full-Bleed Background Cloudinary Fleet Showcase Video */}
       <video
@@ -104,14 +104,14 @@ export function HeroShowcase({
         onCanPlay={() => setVideoReady(true)}
         onPlaying={() => setVideoReady(true)}
         aria-hidden="true"
-        className={`absolute inset-0 w-full h-full object-cover object-center scale-[1.03] pointer-events-none z-0 transition-opacity duration-500 ${
+        className={`absolute inset-0 w-full h-full min-w-full min-h-full object-cover object-center scale-100 md:scale-[1.03] pointer-events-none z-0 transition-opacity duration-500 ${
           videoReady ? 'opacity-100' : 'opacity-0'
         }`}
       />
 
       {/* Smooth Borderless Dark Gradient Overlays for Crisp Text Readability */}
       <div aria-hidden="true" className="absolute inset-0 z-[1] pointer-events-none">
-        <div className="absolute inset-0 bg-gradient-to-r from-[#070707]/90 via-[#070707]/45 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070707]/60 via-[#070707]/35 to-[#070707]/75 sm:bg-gradient-to-r sm:from-[#070707]/90 sm:via-[#070707]/45 sm:to-transparent" />
         <div
           className="absolute inset-x-0 top-0 h-32"
           style={{
@@ -128,10 +128,10 @@ export function HeroShowcase({
       </div>
 
       {/* Top Spacer for Fixed Adaptive Navbar */}
-      <div className="h-24 sm:h-28 shrink-0" aria-hidden="true" />
+      <div className="h-20 sm:h-28 shrink-0" aria-hidden="true" />
 
       {/* Main Content Layer: Crisp Left-Aligned Typography & Pill CTAs Over Full-Bleed Video */}
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 my-auto py-8 lg:py-12">
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 my-auto py-6 sm:py-8 lg:py-12">
         <motion.div
           style={{ y: contentY, scale: contentScale, opacity: contentOpacity }}
           className="max-w-2xl relative z-10"
@@ -161,7 +161,7 @@ export function HeroShowcase({
               className="font-bold uppercase tracking-[0.02em] leading-[0.94] select-none"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(3.35rem, 7.6vw, 6.75rem)',
+                fontSize: 'clamp(2.55rem, 11vw, 6.75rem)',
               }}
             >
               {[
@@ -205,14 +205,14 @@ export function HeroShowcase({
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.56, delay: introBaseDelay + 0.36, ease: CHOREO_EASE }}
-              className="mt-8 flex flex-wrap items-center gap-3.5"
+              className="mt-6 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-3.5"
             >
               <motion.button
                 whileHover={isDesktop ? { y: -1 } : undefined}
                 whileTap={{ scale: 0.98 }}
                 type="button"
                 onClick={onScrollToSearch}
-                className="btn-amber-pill inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                className="btn-amber-pill w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold whitespace-nowrap cursor-pointer"
               >
                 <span>Book a Car</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -235,7 +235,7 @@ export function HeroShowcase({
                   e.preventDefault();
                   onNavigateToRates();
                 }}
-                className="btn-obsidian-pill inline-flex items-center justify-center px-6 py-3.5 text-sm font-medium text-[#FAF7F2] whitespace-nowrap"
+                className="btn-obsidian-pill w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center px-6 py-3.5 text-sm font-medium text-[#FAF7F2] whitespace-nowrap"
               >
                 View 24-Hr Rates
               </motion.a>
@@ -249,10 +249,10 @@ export function HeroShowcase({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.58, delay: introBaseDelay + 0.4, ease: CHOREO_EASE }}
-        className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 pb-7 sm:pb-9"
+        className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 pb-5 sm:pb-9"
       >
-        <div className="hero-trust-bar rounded-2xl lg:rounded-full px-5 py-4 lg:px-7 lg:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 flex-1">
+        <div className="hero-trust-bar rounded-2xl lg:rounded-full px-4 py-3.5 sm:px-5 sm:py-4 lg:px-7 lg:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 flex-1">
             {HERO_HIGHLIGHTS.map((item) => {
               const Icon = item.icon;
               return (

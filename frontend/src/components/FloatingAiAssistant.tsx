@@ -200,7 +200,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
   const showLauncher = isOpen || launcherReady;
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex flex-col items-end">
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -208,7 +208,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ duration: 0.24, ease: CHOREO_EASE }}
-            className="mb-3 w-[calc(100vw-2.5rem)] sm:w-[390px] h-[540px] max-h-[78vh] obsidian-bento-glow rounded-3xl flex flex-col overflow-hidden"
+            className="mb-3 w-[calc(100vw-2rem)] sm:w-[390px] h-[540px] max-h-[75svh] sm:max-h-[78vh] obsidian-bento-glow rounded-3xl flex flex-col overflow-hidden"
             role="dialog"
             aria-label="GUNA Self Drive AI Availability Assistant"
           >
@@ -372,7 +372,7 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
                 type="submit"
                 disabled={sending || !input.trim()}
                 aria-label="Send message"
-                className="btn-amber-pill w-10 h-10 inline-flex items-center justify-center disabled:opacity-45 shrink-0 cursor-pointer"
+                className="btn-amber-pill w-11 h-11 sm:w-10 sm:h-10 inline-flex items-center justify-center disabled:opacity-45 shrink-0 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -404,14 +404,14 @@ export function FloatingAiAssistant({ onGoToBooking }: FloatingAiAssistantProps)
               type="button"
               onClick={() => setIsOpen((v) => !v)}
               aria-label={isOpen ? 'Close GUNA AI assistant' : 'Open GUNA AI availability assistant'}
-              className="relative btn-amber-pill inline-flex items-center gap-2.5 px-5 py-3 text-xs sm:text-sm font-semibold cursor-pointer"
+              className="relative btn-amber-pill inline-flex items-center justify-center gap-2.5 h-12 w-12 p-0 sm:h-auto sm:w-auto sm:px-5 sm:py-3 text-xs sm:text-sm font-semibold cursor-pointer"
             >
               {isOpen ? (
-                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <X className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
               ) : (
-                <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <MessageSquare className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
               )}
-              <span className="whitespace-nowrap">
+              <span className="hidden sm:inline whitespace-nowrap">
                 {isOpen ? 'Close Chat' : 'Ask AI · Live Availability'}
               </span>
             </motion.button>

@@ -71,7 +71,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
     <section
       id="reviews"
       data-nav-theme="dark"
-      className="relative py-24 bg-[#070707] text-[#FAF7F2] border-t border-white/[0.08] overflow-x-clip"
+      className="relative py-12 sm:py-24 bg-[#070707] text-[#FAF7F2] border-t border-white/[0.08] overflow-x-clip"
     >
       {/* Subtle golden-orange ambient glow matching dark obsidian system */}
       <div
@@ -79,14 +79,14 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
         className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[760px] h-[280px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,138,43,0.12)_0%,transparent_72%)] blur-3xl"
       />
 
-      <div className="relative z-10 max-w-7xl mx-auto px-6">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
         {/* Section Header + Compact Google Rating Summary */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 mb-8 sm:mb-12">
           <MaskedReveal className="max-w-2xl">
-            <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2.5">
+            <p className="text-xs sm:text-sm font-semibold text-[#FF8A2B] tracking-wide mb-2">
               Verified Reviews &amp; Deliveries
             </p>
-            <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#FAF7F2]">
+            <h2 className="text-2xl sm:text-3xl lg:text-5xl font-bold tracking-tight text-[#FAF7F2]">
               Loved by Trichy drivers{' '}
               <span className="text-[#8F857D]">every single trip</span>
             </h2>
@@ -130,7 +130,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
               href={GOOGLE_REVIEW_SUMMARY.writeReviewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-amber-pill inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0"
+              className="btn-amber-pill w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0"
             >
               <span>Write a Review on Google</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -140,7 +140,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
 
         {/* Reviews: Horizontal snap carousel on mobile, clean responsive 3-col grid on desktop */}
         <div
-          className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-4 md:pb-0 -mx-6 px-6 md:mx-0 md:px-0"
+          className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-pl-4 no-scrollbar pb-4 md:pb-0 -mx-4 px-4 sm:-mx-6 sm:px-6 md:mx-0 md:px-0"
           role="list"
           aria-label="Customer reviews"
         >
@@ -156,7 +156,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
                 delay: Math.min(idx * 0.05, 0.25),
                 ease: CHOREO_EASE,
               }}
-              className="obsidian-bento hover-lift-desktop rounded-3xl p-6 flex flex-col justify-between shrink-0 w-[84vw] max-w-[340px] md:w-auto md:max-w-none snap-start"
+              className="obsidian-bento hover-lift-desktop rounded-3xl p-5 sm:p-6 flex flex-col justify-between shrink-0 w-[82vw] max-w-[330px] md:w-auto md:max-w-none snap-start"
             >
               <div>
                 <div className="flex items-center justify-between gap-3 mb-4">
@@ -215,7 +215,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
             </p>
           </div>
 
-          <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-6 px-6 lg:mx-0 lg:px-0">
+          <div className="flex gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory scroll-pl-4 no-scrollbar pb-3 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
             {deliveryCards.map((photo, idx) => {
               const showRealImage = Boolean(photo.realPhotoUrl) && !failedPhotoIds[photo.id];
               return (
@@ -229,7 +229,7 @@ export const CustomerReviewsSection: React.FC<CustomerReviewsSectionProps> = ({ 
                     delay: Math.min(idx * 0.04, 0.24),
                     ease: CHOREO_EASE,
                   }}
-                  className="group relative rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0D0A08] shrink-0 w-[68vw] max-w-[250px] sm:w-[235px] snap-start flex flex-col"
+                  className="group relative rounded-2xl overflow-hidden border border-white/[0.1] bg-[#0D0A08] shrink-0 w-[66vw] max-w-[245px] sm:w-[235px] snap-start flex flex-col"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120F0C]">
                     {showRealImage ? (

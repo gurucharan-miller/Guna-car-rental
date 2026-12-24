@@ -345,13 +345,13 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
       className="mt-14 rounded-3xl bg-[#070707] text-[#FAF7F2] border border-[#FF8A2B]/25 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.65)] overflow-hidden"
     >
       {/* Top accent bar */}
-      <div className="px-6 sm:px-8 pt-6 sm:pt-8 pb-5 border-b border-white/[0.08] flex flex-col md:flex-row md:items-end justify-between gap-4 bg-[radial-gradient(ellipse_at_top_right,rgba(255,138,43,0.14)_0%,transparent_65%)]">
+      <div className="px-4 sm:px-8 pt-5 sm:pt-8 pb-4 sm:pb-5 border-b border-white/[0.08] flex flex-col md:flex-row md:items-end justify-between gap-3.5 sm:gap-4 bg-[radial-gradient(ellipse_at_top_right,rgba(255,138,43,0.14)_0%,transparent_65%)]">
         <div>
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF8A2B] tracking-wide mb-2">
             <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Interactive Outstation Trip Cost Calculator</span>
           </p>
-          <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF7F2]">
+          <h3 className="text-xl sm:text-3xl font-bold tracking-tight text-[#FAF7F2]">
             Estimate your total trip cost{' '}
             <span className="text-[#8F857D]">&amp; per-person split</span>
           </h3>
@@ -369,7 +369,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
       {/* Main 2-column responsive layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Left: Controls */}
-        <div className="lg:col-span-7 p-6 sm:p-8 space-y-6 lg:border-r lg:border-white/[0.08]">
+        <div className="lg:col-span-7 p-4 sm:p-8 space-y-5 sm:space-y-6 lg:border-r lg:border-white/[0.08]">
           {/* 1. Start Location → Destination */}
           <div className="space-y-4">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#FFB86C]">
@@ -393,7 +393,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                     setStartId(e.target.value);
                     setManualRoundTripKm('');
                   }}
-                  className="w-full rounded-xl bg-[#120F0C] border border-white/[0.14] px-3.5 py-2.5 text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] rounded-xl bg-[#120F0C] border border-white/[0.14] px-3.5 py-2.5 text-base sm:text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
                 >
                   {START_LOCATION_OPTIONS.map((hub) => (
                     <option key={hub.id} value={hub.id} className="bg-[#120F0C] text-[#FAF7F2]">
@@ -411,7 +411,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                     onChange={(e) => setCustomStartCity(e.target.value)}
                     placeholder="e.g., Salem, Karur, Erode"
                     aria-label="Custom start city"
-                    className="mt-2 w-full rounded-xl bg-[#120F0C] border border-[#FF8A2B]/40 px-3.5 py-2 text-xs text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
+                    className="mt-2 w-full min-h-[44px] rounded-xl bg-[#120F0C] border border-[#FF8A2B]/40 px-3.5 py-2 text-base sm:text-xs text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
                   />
                 )}
               </div>
@@ -428,7 +428,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                   id="calc-destination"
                   value={destinationId}
                   onChange={(e) => handleSelectDestination(e.target.value)}
-                  className="w-full rounded-xl bg-[#120F0C] border border-white/[0.14] px-3.5 py-2.5 text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] rounded-xl bg-[#120F0C] border border-white/[0.14] px-3.5 py-2.5 text-base sm:text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
                 >
                   {OUTSTATION_CALCULATOR_DESTINATIONS.map((dest) => (
                     <option key={dest.id} value={dest.id} className="bg-[#120F0C] text-[#FAF7F2]">
@@ -446,7 +446,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                     onChange={(e) => setCustomDestinationCity(e.target.value)}
                     placeholder="e.g., Yelagiri, Yercaud, Kanyakumari"
                     aria-label="Custom destination city"
-                    className="mt-2 w-full rounded-xl bg-[#120F0C] border border-[#FF8A2B]/40 px-3.5 py-2 text-xs text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
+                    className="mt-2 w-full min-h-[44px] rounded-xl bg-[#120F0C] border border-[#FF8A2B]/40 px-3.5 py-2 text-base sm:text-xs text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
                   />
                 )}
               </div>
@@ -494,7 +494,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                   value={manualRoundTripKm}
                   onChange={(e) => setManualRoundTripKm(e.target.value)}
                   placeholder={`Auto (~${resolvedRoundTripKm} km)`}
-                  className="w-full sm:w-44 rounded-lg bg-[#120F0C] border border-white/[0.14] px-3 py-1.5 text-xs font-mono tabular-nums text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
+                  className="w-full sm:w-44 min-h-[44px] rounded-lg bg-[#120F0C] border border-white/[0.14] px-3 py-1.5 text-base sm:text-xs font-mono tabular-nums text-[#FAF7F2] placeholder:text-[#766D66] focus:outline-none focus:border-[#FF8A2B]"
                 />
               </div>
             )}
@@ -519,7 +519,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
               id="calc-vehicle"
               value={selectedVehicle.id}
               onChange={(e) => handleSelectVehicle(e.target.value)}
-              className="w-full rounded-xl bg-[#120F0C] border border-white/[0.14] px-4 py-3 text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] rounded-xl bg-[#120F0C] border border-white/[0.14] px-3.5 sm:px-4 py-3 text-base sm:text-sm font-medium text-[#FAF7F2] focus:outline-none focus:border-[#FF8A2B] focus:ring-2 focus:ring-[#FF8A2B]/25 transition-colors cursor-pointer"
             >
               {fleet.map((car) => {
                 const seats = getMaxTravelersForVehicle(car);
@@ -564,7 +564,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                     type="button"
                     onClick={() => setDays(d)}
                     aria-pressed={active}
-                    className={`relative py-2.5 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    className={`relative min-h-[44px] py-2.5 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
                       active
                         ? 'bg-[#FF8A2B] text-[#070707] border-[#FF8A2B] shadow-[0_6px_18px_-6px_rgba(255,138,43,0.65)]'
                         : 'bg-[#120F0C] text-[#D6CBC0] border-white/[0.12] hover:border-[#FF8A2B]/55 hover:text-[#FAF7F2]'
@@ -628,10 +628,10 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
         </div>
 
         {/* Right: Live Cost Breakdown */}
-        <div className="lg:col-span-5 p-6 sm:p-8 bg-[#0C0907] flex flex-col justify-between gap-6">
+        <div className="lg:col-span-5 p-4 sm:p-8 bg-[#0C0907] flex flex-col justify-between gap-5 sm:gap-6">
           <div>
             {/* Highlighted Per-Person Split */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#FF8A2B]/18 via-[#140F0A] to-[#0E0B08] border border-[#FF8A2B]/35 p-5 mb-6">
+            <div className="rounded-2xl bg-gradient-to-br from-[#FF8A2B]/18 via-[#140F0A] to-[#0E0B08] border border-[#FF8A2B]/35 p-4 sm:p-5 mb-5 sm:mb-6">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FFB86C]">
                 Estimated Cost Per Person ({safeTravelers}{' '}
                 {safeTravelers === 1 ? 'traveler' : 'travelers'})
@@ -741,7 +741,7 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
             whileTap={{ scale: 0.985 }}
             type="button"
             onClick={handleBookClick}
-            className="btn-amber-pill w-full py-3.5 px-5 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-amber-pill w-full min-h-[46px] py-3.5 px-5 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>Book {carDisplayName} (Pay at Pickup)</span>
             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />

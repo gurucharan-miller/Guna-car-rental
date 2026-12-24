@@ -1049,7 +1049,7 @@ export function FleetSection({
                     role="radio"
                     aria-checked={active}
                     onClick={() => handlePackageSelect(pkg)}
-                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-gradient-to-b from-[#FF9D42] via-[#F26B1D] to-[#C94808] text-white shadow-[0_6px_18px_-4px_rgba(242,107,29,0.58)] border border-[#FFBE78]/50'
                         : 'text-[#5A524C] hover:text-[#0B0908] hover:bg-white/80'
@@ -1088,7 +1088,7 @@ export function FleetSection({
                       onCriteriaChange({ ...searchCriteria, seater: opt.id });
                       setSearchError(null);
                     }}
-                    className={`px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-[#0B0908] text-[#FAF7F2] shadow-sm'
                         : 'text-[#5A524C] hover:text-[#0B0908] hover:bg-white/80'
@@ -1116,7 +1116,7 @@ export function FleetSection({
               onChange={(e) =>
                 onCriteriaChange({ ...searchCriteria, pickupLocation: e.target.value })
               }
-              className="light-input w-full h-12 px-4 text-sm rounded-xl"
+              className="light-input w-full min-w-0 max-w-full min-h-[44px] h-12 px-3.5 sm:px-4 text-base sm:text-sm rounded-xl"
             >
               {PICKUP_LOCATIONS.map((loc) => (
                 <option key={loc} value={loc} className="bg-white text-[#0B0908]">
@@ -1144,7 +1144,7 @@ export function FleetSection({
                 setSearchError(null);
               }}
               required
-              className="light-input w-full h-12 px-4 text-sm rounded-xl tabular-nums"
+              className="light-input w-full min-w-0 max-w-full min-h-[44px] h-12 px-3.5 sm:px-4 text-base sm:text-sm rounded-xl tabular-nums [color-scheme:light]"
             />
           </div>
 
@@ -1166,7 +1166,7 @@ export function FleetSection({
                 setSearchError(null);
               }}
               required
-              className="light-input w-full h-12 px-4 text-sm rounded-xl tabular-nums"
+              className="light-input w-full min-w-0 max-w-full min-h-[44px] h-12 px-3.5 sm:px-4 text-base sm:text-sm rounded-xl tabular-nums [color-scheme:light]"
             />
           </div>
 
@@ -1701,7 +1701,7 @@ export function FleetSection({
                 {/* Mandatory Unchecked Acceptance Checkbox */}
                 <label
                   htmlFor="accept-rental-terms"
-                  className={`flex items-start gap-3 rounded-2xl p-3.5 border cursor-pointer transition-colors ${
+                  className={`min-h-[48px] flex items-start gap-3 rounded-2xl p-3.5 border cursor-pointer transition-colors ${
                     termsAccepted
                       ? 'bg-emerald-50/75 border-emerald-500/45'
                       : 'bg-[#FFF9F4] border-[#F26B1D]/35 hover:border-[#F26B1D]/60'
@@ -1751,14 +1751,14 @@ export function FleetSection({
                 )}
 
                 {/* Step 3 Action Controls (Disabled until checkbox is ticked and dates are available) */}
-                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       setBookingError(null);
                       setBookingStep(1);
                     }}
-                    className="btn-light-pill inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold whitespace-nowrap cursor-pointer"
+                    className="btn-light-pill w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold whitespace-nowrap cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4 text-[#E86614]" aria-hidden="true" />
                     <span>Back</span>
@@ -1781,7 +1781,7 @@ export function FleetSection({
                         !termsAccepted || submitting || !selectedMatch.dateStatus.canBookForDates
                       }
                       onClick={() => void handleConfirmPayAtPickup(selectedMatch.vehicle)}
-                      className="btn-amber-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+                      className="btn-amber-pill w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
                     >
                       {submitting ? (
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1880,7 +1880,7 @@ export function FleetSection({
                             } ${dateStatus.isDateBookedOut ? 'opacity-90' : ''}`}
                           >
                             {/* Multi-Image Car Photo Gallery */}
-                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#120E0B] border-b border-black/[0.06]">
+                            <div className="relative aspect-[16/10] sm:aspect-[4/3] w-full overflow-hidden bg-[#120E0B] border-b border-black/[0.06]">
                               <FleetCardImage vehicle={vehicle} />
                               <div
                                 aria-hidden="true"
@@ -1901,35 +1901,37 @@ export function FleetSection({
                               </span>
                             </div>
 
-                            <div className="p-6 flex-1 flex flex-col">
-                              <div className="flex items-start justify-between gap-4">
-                                <div>
+                            <div className="p-4 sm:p-6 flex-1 flex flex-col">
+                              <div className="flex items-start justify-between gap-3 sm:gap-4">
+                                <div className="min-w-0">
                                   <p className="text-xs text-[#766D66] mb-1">
                                     {vehicle.category} · {seatingLabel}
                                   </p>
-                                  <h3 className="text-lg font-bold text-[#0B0908] tracking-tight">
+                                  <h3 className="text-base sm:text-lg font-bold text-[#0B0908] tracking-tight">
                                     {vehicle.make} {vehicle.model}
                                   </h3>
                                 </div>
-                                <div className="text-right shrink-0">
-                                  <p className="font-mono tabular-nums text-xl font-bold text-[#D95B0E]">
+                                <div className="text-right shrink-0 rounded-xl bg-[#FFF6EE] sm:bg-transparent px-2.5 py-1 sm:p-0 border border-[#F26B1D]/20 sm:border-0">
+                                  <p className="font-mono tabular-nums text-lg sm:text-xl font-bold text-[#D95B0E]">
                                     {formatINR(estimate.estimatedTotal)}
                                   </p>
-                                  <p className="text-[11px] text-[#766D66] mt-0.5">
+                                  <p className="text-[10.5px] sm:text-[11px] text-[#766D66] mt-0.5">
                                     {estimate.packageSummary}
                                   </p>
                                 </div>
                               </div>
 
-                              <div className="mt-4 pt-4 border-t border-black/[0.08] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#4A433E] tabular-nums">
+                              <div className="mt-3.5 sm:mt-4 pt-3.5 sm:pt-4 border-t border-black/[0.08] grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 text-[11px] sm:text-xs text-[#4A433E] tabular-nums">
                                 {specDetails.map((detail, idx) => (
                                   <React.Fragment key={detail}>
                                     {idx > 0 && (
-                                      <span aria-hidden="true" className="text-[#C2B8B0]">
+                                      <span aria-hidden="true" className="hidden sm:inline text-[#C2B8B0]">
                                         ·
                                       </span>
                                     )}
-                                    <span>{detail}</span>
+                                    <span className="rounded-lg bg-[#F5F2EE] sm:bg-transparent px-2 py-1 sm:p-0 text-center sm:text-left truncate">
+                                      {detail}
+                                    </span>
                                   </React.Fragment>
                                 ))}
                               </div>
@@ -1946,24 +1948,22 @@ export function FleetSection({
                                 {dateStatus.dateDetailText}
                               </p>
 
-                              <p className="mt-2.5 text-sm text-[#5A524C] leading-relaxed flex-1">
+                              <p className="mt-2.5 text-xs sm:text-sm text-[#5A524C] leading-relaxed flex-1">
                                 {vehicle.notes}
                               </p>
 
-                              <div className="mt-6 pt-4 border-t border-black/[0.08] flex items-center justify-between gap-3">
-                                <span className="text-xs text-[#766D66] tabular-nums truncate">
+                              <div className="mt-5 sm:mt-6 pt-3.5 sm:pt-4 border-t border-black/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                                <span className="text-xs text-[#766D66] tabular-nums truncate text-center sm:text-left">
                                   Base {formatINR(vehicle.ratePer24Hours)}/24h
                                 </span>
                                 <button
                                   type="button"
                                   disabled={!dateStatus.canBookForDates}
                                   onClick={() => handleStartBooking(vehicle)}
-                                  className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                                  className={`w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 text-xs font-semibold whitespace-nowrap shrink-0 ${
                                     !dateStatus.canBookForDates
                                       ? 'rounded-full bg-red-50 text-red-700 border border-red-200 cursor-not-allowed opacity-85'
-                                      : isSelected
-                                        ? 'btn-amber-pill cursor-pointer'
-                                        : 'btn-light-pill cursor-pointer'
+                                      : 'btn-amber-pill cursor-pointer'
                                   }`}
                                 >
                                   {!dateStatus.canBookForDates ? (
@@ -1983,7 +1983,7 @@ export function FleetSection({
                                     <>
                                       <span>Book Now</span>
                                       <ArrowRight
-                                        className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-[#E86614]'}`}
+                                        className="w-3.5 h-3.5 text-white"
                                         aria-hidden="true"
                                       />
                                     </>
