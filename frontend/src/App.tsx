@@ -45,6 +45,12 @@ import { OutstationTripCalculator } from './components/OutstationTripCalculator'
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
 import {
+  SEO_LANDING_ROUTES,
+  SEO_LANDING_ROUTE_LIST,
+  SeoLandingPage,
+  type SeoLandingPageKey,
+} from './components/SeoLandingPage';
+import {
   CHOREO_EASE,
   MaskedReveal,
   SCROLL_VIEWPORT,
@@ -68,13 +74,16 @@ const AdminDashboard = lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
 );
 
-type StorefrontPage = 'home' | 'cars' | 'rates' | 'my-bookings';
+type StorefrontPage = 'home' | 'cars' | 'rates' | 'my-bookings' | SeoLandingPageKey;
 
 function getStorefrontPageFromPath(pathname: string): StorefrontPage {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (normalized === '/cars' || normalized === '/fleet') return 'cars';
   if (normalized === '/rates' || normalized === '/tariff') return 'rates';
   if (normalized === '/my-bookings' || normalized === '/bookings') return 'my-bookings';
+  if (normalized === '/trichy-airport-self-drive-cars') return 'airport-trz';
+  if (normalized === '/7-seater-car-rental-trichy') return 'seven-seater';
+  if (normalized === '/outstation-self-drive-trichy') return 'outstation';
   return 'home';
 }
 
@@ -373,25 +382,48 @@ export default function App() {
     ogUrlEl.content = fullUrl;
 
     const compliance = getCompliancePageFromLocation(routePath, routeHash);
+    const defaultDescription =
+      'Self-drive car rental in Tiruchirappalli (Trichy) at TRZ Airport, Srirangam & Thillai Nagar. Book Fronx, Ertiga, Bolero, Baleno, Magnite, Dzire & Triber.';
+    let pageTitle = 'Guna Self Drive Car Rental Trichy | GUNA Rent A Car';
+    let pageDescription = defaultDescription;
+
     if (compliance === 'about') {
-      document.title = 'About Us | GUNA Rent A Car Trichy';
+      pageTitle = 'About Us | GUNA Rent A Car Trichy';
     } else if (compliance === 'terms') {
-      document.title = 'Terms & Conditions | GUNA Rent A Car Trichy';
+      pageTitle = 'Terms & Conditions | GUNA Rent A Car Trichy';
     } else if (compliance === 'privacy') {
-      document.title = 'Privacy Policy | GUNA Rent A Car Trichy';
+      pageTitle = 'Privacy Policy | GUNA Rent A Car Trichy';
     } else if (compliance === 'refund') {
-      document.title = 'Refund & Cancellation Policy | GUNA Rent A Car Trichy';
+      pageTitle = 'Refund & Cancellation Policy | GUNA Rent A Car Trichy';
     } else if (isAdminRoute(routePath, routeHash)) {
-      document.title = 'Admin Portal | GUNA Rent A Car';
+      pageTitle = 'Admin Portal | GUNA Rent A Car';
     } else if (storefrontPage === 'cars') {
-      document.title = 'Book Self-Drive Cars in Trichy | GUNA Rent A Car';
+      pageTitle = 'Book Self-Drive Cars in Trichy | GUNA Rent A Car';
     } else if (storefrontPage === 'rates') {
-      document.title = 'Car Rental Rates in Trichy | GUNA Rent A Car';
+      pageTitle = 'Car Rental Rates in Trichy | GUNA Rent A Car';
     } else if (storefrontPage === 'my-bookings') {
-      document.title = 'My Bookings | GUNA Rent A Car Trichy';
-    } else {
-      document.title = 'Guna Self Drive Car Rental Trichy | GUNA Rent A Car';
+      pageTitle = 'My Bookings | GUNA Rent A Car Trichy';
+    } else if (storefrontPage in SEO_LANDING_ROUTES) {
+      const seoMeta = SEO_LANDING_ROUTES[storefrontPage as SeoLandingPageKey];
+      pageTitle = seoMeta.title;
+      pageDescription = seoMeta.description;
     }
+
+    document.title = pageTitle;
+
+    let descEl = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (!descEl) {
+      descEl = document.createElement('meta');
+      descEl.name = 'description';
+      document.head.appendChild(descEl);
+    }
+    descEl.content = pageDescription;
+
+    let ogTitleEl = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
+    if (ogTitleEl) ogTitleEl.content = pageTitle;
+
+    let ogDescEl = document.querySelector<HTMLMetaElement>('meta[property="og:description"]');
+    if (ogDescEl) ogDescEl.content = pageDescription;
   }, [routePath, routeHash, storefrontPage]);
 
   const navigate = useCallback((path: string) => {
@@ -972,6 +1004,34 @@ export default function App() {
             onOpenAuthModal={openAuthModal}
             onBrowseCars={() => navigate('/cars')}
           />
+        ) : storefrontPage === 'airport-trz' ||
+          storefrontPage === 'seven-seater' ||
+          storefrontPage === 'outstation' ? (
+          <SeoLandingPage
+            pageKey={storefrontPage}
+            vehicles={vehicles}
+            onNavigate={navigate}
+            onBookAirportPickup={() => {
+              setSearchCriteria((prev) => ({
+                ...prev,
+                pickupLocation: PICKUP_LOCATIONS[1],
+              }));
+              setPrefilledNote('Trichy Airport (TRZ) pickup');
+              navigate('/cars');
+              setAutoSearchSignal((s) => s + 1);
+            }}
+            onBookSevenSeater={(vehicleId) => {
+              setSearchCriteria((prev) => ({
+                ...prev,
+                seater: '7',
+              }));
+              setSelectedVehicleId(vehicleId);
+              navigate('/cars');
+              setAutoSearchSignal((s) => s + 1);
+            }}
+            onOpenTripCalculator={() => navigateToHomeSection('trip-calculator')}
+            onPlanOutstationRoute={(routeNote) => scrollToBooking(undefined, routeNote)}
+          />
         ) : (
           <>
             {/* Cinematic Moving Night-Drive Hero Stage */}
@@ -1394,6 +1454,24 @@ export default function App() {
               >
                 Contact
               </a>
+            </div>
+          </div>
+
+          <div className="py-5 border-b border-white/[0.1] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#FFB86C] whitespace-nowrap">
+              Popular Trichy Rentals
+            </p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-[#E7DED4]">
+              {SEO_LANDING_ROUTE_LIST.map((seoRoute) => (
+                <a
+                  key={seoRoute.slug}
+                  href={seoRoute.slug}
+                  onClick={(e) => handleInternalLinkClick(e, seoRoute.slug)}
+                  className="hover:text-[#FFB86C] transition-colors"
+                >
+                  {seoRoute.shortLabel}
+                </a>
+              ))}
             </div>
           </div>
 
