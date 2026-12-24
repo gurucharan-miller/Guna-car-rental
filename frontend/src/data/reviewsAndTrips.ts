@@ -52,6 +52,13 @@ export interface OutstationCalculatorDestination {
   coords: CalculatorGeoPoint;
 }
 
+export interface CuratedPlaceOption {
+  id: string;
+  name: string;
+  region: string;
+  coords: CalculatorGeoPoint;
+}
+
 export const APPROX_FUEL_PRICE_PER_LITER = 102;
 export const MULTI_DAY_DISCOUNT_THRESHOLD = 3; // Strictly > 3 days (4+ days)
 export const MULTI_DAY_DISCOUNT_PERCENT = 10; // Matches RENTAL_OFFERS: 10% OFF for > 3 days
@@ -355,11 +362,66 @@ export const OUTSTATION_CALCULATOR_DESTINATIONS: OutstationCalculatorDestination
   },
 ];
 
+export const SOUTH_INDIA_PLACES: CuratedPlaceOption[] = [
+  // Trichy & Central Tamil Nadu
+  { id: 'si-trichy', name: 'Tiruchirappalli (Trichy)', region: 'Tamil Nadu', coords: { lat: 10.7905, lng: 78.7047 } },
+  { id: 'si-trz', name: 'Trichy International Airport (TRZ)', region: 'Tiruchirappalli, Tamil Nadu', coords: { lat: 10.7654, lng: 78.7097 } },
+  { id: 'si-srirangam', name: 'Srirangam', region: 'Tiruchirappalli, Tamil Nadu', coords: { lat: 10.8624, lng: 78.6932 } },
+  { id: 'si-thanjavur', name: 'Thanjavur', region: 'Cauvery Delta, Tamil Nadu', coords: { lat: 10.787, lng: 79.1378 } },
+  { id: 'si-kumbakonam', name: 'Kumbakonam', region: 'Thanjavur District, Tamil Nadu', coords: { lat: 10.9602, lng: 79.3845 } },
+  { id: 'si-velankanni', name: 'Velankanni', region: 'Nagapattinam District, Tamil Nadu', coords: { lat: 10.6819, lng: 79.8437 } },
+  { id: 'si-karur', name: 'Karur', region: 'Tamil Nadu', coords: { lat: 10.9601, lng: 78.0766 } },
+  { id: 'si-dindigul', name: 'Dindigul', region: 'Tamil Nadu', coords: { lat: 10.3624, lng: 77.9695 } },
+  { id: 'si-salem', name: 'Salem', region: 'Tamil Nadu', coords: { lat: 11.6643, lng: 78.146 } },
+  { id: 'si-erode', name: 'Erode', region: 'Tamil Nadu', coords: { lat: 11.341, lng: 77.7172 } },
+  { id: 'si-namakkal', name: 'Namakkal', region: 'Tamil Nadu', coords: { lat: 11.2189, lng: 78.1674 } },
+  { id: 'si-pudukkottai', name: 'Pudukkottai', region: 'Tamil Nadu', coords: { lat: 10.3797, lng: 78.8208 } },
+  { id: 'si-perambalur', name: 'Perambalur', region: 'Tamil Nadu', coords: { lat: 11.2342, lng: 78.882 } },
+  // Hill Stations & Nature
+  { id: 'si-kodaikanal', name: 'Kodaikanal', region: 'Dindigul District, Tamil Nadu', coords: { lat: 10.2381, lng: 77.4892 } },
+  { id: 'si-ooty', name: 'Ooty (Udhagamandalam)', region: 'Nilgiris, Tamil Nadu', coords: { lat: 11.4102, lng: 76.695 } },
+  { id: 'si-coonoor', name: 'Coonoor', region: 'Nilgiris, Tamil Nadu', coords: { lat: 11.353, lng: 76.7959 } },
+  { id: 'si-yercaud', name: 'Yercaud', region: 'Salem District, Tamil Nadu', coords: { lat: 11.7753, lng: 78.2093 } },
+  { id: 'si-valparai', name: 'Valparai', region: 'Coimbatore District, Tamil Nadu', coords: { lat: 10.327, lng: 76.9554 } },
+  { id: 'si-kolli-hills', name: 'Kolli Hills', region: 'Namakkal District, Tamil Nadu', coords: { lat: 11.2485, lng: 78.3387 } },
+  { id: 'si-munnar', name: 'Munnar', region: 'Idukki District, Kerala', coords: { lat: 10.0889, lng: 77.0595 } },
+  { id: 'si-wayanad', name: 'Wayanad', region: 'Kerala', coords: { lat: 11.6854, lng: 76.132 } },
+  { id: 'si-coorg', name: 'Coorg (Madikeri)', region: 'Kodagu, Karnataka', coords: { lat: 12.4244, lng: 75.7382 } },
+  { id: 'si-thekkady', name: 'Thekkady', region: 'Idukki District, Kerala', coords: { lat: 9.6031, lng: 77.1615 } },
+  // Pilgrimage & Coastal
+  { id: 'si-madurai', name: 'Madurai', region: 'Tamil Nadu', coords: { lat: 9.9252, lng: 78.1198 } },
+  { id: 'si-palani', name: 'Palani', region: 'Dindigul District, Tamil Nadu', coords: { lat: 10.4501, lng: 77.516 } },
+  { id: 'si-rameswaram', name: 'Rameswaram', region: 'Ramanathapuram, Tamil Nadu', coords: { lat: 9.2876, lng: 79.3129 } },
+  { id: 'si-dhanushkodi', name: 'Dhanushkodi', region: 'Ramanathapuram, Tamil Nadu', coords: { lat: 9.1794, lng: 79.4184 } },
+  { id: 'si-tiruchendur', name: 'Tiruchendur', region: 'Thoothukudi District, Tamil Nadu', coords: { lat: 8.4969, lng: 78.1206 } },
+  { id: 'si-tiruvannamalai', name: 'Tiruvannamalai', region: 'Tamil Nadu', coords: { lat: 12.2253, lng: 79.0747 } },
+  { id: 'si-chidambaram', name: 'Chidambaram', region: 'Cuddalore District, Tamil Nadu', coords: { lat: 11.3994, lng: 79.691 } },
+  { id: 'si-kanyakumari', name: 'Kanyakumari', region: 'Tamil Nadu', coords: { lat: 8.0883, lng: 77.5385 } },
+  { id: 'si-mahabalipuram', name: 'Mahabalipuram', region: 'Chengalpattu, Tamil Nadu', coords: { lat: 12.6208, lng: 80.1945 } },
+  { id: 'si-tirupati', name: 'Tirupati', region: 'Andhra Pradesh', coords: { lat: 13.6288, lng: 79.4192 } },
+  { id: 'si-sabarimala', name: 'Sabarimala (Pamba)', region: 'Pathanamthitta, Kerala', coords: { lat: 9.4319, lng: 77.0819 } },
+  { id: 'si-guruvayur', name: 'Guruvayur', region: 'Thrissur District, Kerala', coords: { lat: 10.5944, lng: 76.0369 } },
+  // Major South India Cities
+  { id: 'si-coimbatore', name: 'Coimbatore', region: 'Tamil Nadu', coords: { lat: 11.0168, lng: 76.9558 } },
+  { id: 'si-puducherry', name: 'Puducherry', region: 'Puducherry UT', coords: { lat: 11.9416, lng: 79.8083 } },
+  { id: 'si-chennai', name: 'Chennai', region: 'Tamil Nadu', coords: { lat: 13.0827, lng: 80.2707 } },
+  { id: 'si-vellore', name: 'Vellore', region: 'Tamil Nadu', coords: { lat: 12.9165, lng: 79.1325 } },
+  { id: 'si-hosur', name: 'Hosur', region: 'Krishnagiri District, Tamil Nadu', coords: { lat: 12.7409, lng: 77.8253 } },
+  { id: 'si-tirunelveli', name: 'Tirunelveli', region: 'Tamil Nadu', coords: { lat: 8.7139, lng: 77.7567 } },
+  { id: 'si-nagercoil', name: 'Nagercoil', region: 'Kanyakumari District, Tamil Nadu', coords: { lat: 8.1833, lng: 77.4119 } },
+  { id: 'si-thoothukudi', name: 'Thoothukudi (Tuticorin)', region: 'Tamil Nadu', coords: { lat: 8.7642, lng: 78.1348 } },
+  { id: 'si-bengaluru', name: 'Bengaluru', region: 'Karnataka', coords: { lat: 12.9716, lng: 77.5946 } },
+  { id: 'si-mysore', name: 'Mysore (Mysuru)', region: 'Karnataka', coords: { lat: 12.2958, lng: 76.6394 } },
+  { id: 'si-kochi', name: 'Kochi (Ernakulam)', region: 'Kerala', coords: { lat: 9.9312, lng: 76.2673 } },
+  { id: 'si-thiruvananthapuram', name: 'Thiruvananthapuram', region: 'Kerala', coords: { lat: 8.5241, lng: 76.9366 } },
+  { id: 'si-madurai-airport', name: 'Madurai Airport (IXM)', region: 'Madurai, Tamil Nadu', coords: { lat: 9.8345, lng: 78.0934 } },
+];
+
 /**
- * Computes an instant offline road round-trip estimate between two coordinates
+ * Computes an instant offline one-way highway estimate between two coordinates
  * using Haversine great-circle distance × 1.28 Tamil Nadu highway road factor.
  */
-export function estimateOfflineRoundTripKm(
+export function estimateOfflineOneWayKm(
   start: CalculatorGeoPoint,
   end: CalculatorGeoPoint,
 ): number {
@@ -374,5 +436,17 @@ export function estimateOfflineRoundTripKm(
       Math.sin(dLng / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   const oneWayRoadKm = earthRadiusKm * c * 1.28;
+  return Math.max(10, Math.round(oneWayRoadKm));
+}
+
+/**
+ * Computes an instant offline road round-trip estimate between two coordinates
+ * using Haversine great-circle distance × 1.28 Tamil Nadu highway road factor.
+ */
+export function estimateOfflineRoundTripKm(
+  start: CalculatorGeoPoint,
+  end: CalculatorGeoPoint,
+): number {
+  const oneWayRoadKm = estimateOfflineOneWayKm(start, end);
   return Math.max(20, Math.round((oneWayRoadKm * 2) / 10) * 10);
 }
