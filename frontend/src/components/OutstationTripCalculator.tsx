@@ -248,6 +248,48 @@ async function fetchOsrmRouteKm(
   }
 }
 
+async function reverseGeocodeCurrentLocation(
+  lat: number,
+  lng: number,
+): Promise<{ name: string; region: string }> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `https://photon.komoot.io/reverse?lon=${encodeURIComponent(String(lng))}&lat=${encodeURIComponent(String(lat))}`,
+      { signal: controller.signal },
+    );
+    if (!res.ok) {
+      return { name: 'Current Location', region: 'Live GPS location' };
+    }
+    const data = (await res.json()) as { features?: PhotonFeature[] };
+    const props = data?.features?.[0]?.properties;
+    if (!props) {
+      return { name: 'Current Location', region: 'Live GPS location' };
+    }
+    const localityParts = [props.name, props.district, props.city, props.county]
+      .filter((part): part is string => typeof part === 'string' && /[a-zA-Z0-9]/.test(part.trim()))
+      .map((part) => part.trim());
+    const shortLabel = Array.from(new Set(localityParts)).slice(0, 2).join(', ');
+    const regionParts = [props.city || props.county || props.district, props.state]
+      .filter((part): part is string => typeof part === 'string' && /[a-zA-Z0-9]/.test(part.trim()))
+      .map((part) => part.trim());
+    const region = Array.from(new Set(regionParts)).join(', ') || 'Live GPS location';
+
+    if (shortLabel) {
+      return {
+        name: `Current Location (${shortLabel})`,
+        region,
+      };
+    }
+    return { name: 'Current Location', region };
+  } catch {
+    return { name: 'Current Location', region: 'Live GPS location' };
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 interface PlaceAutocompleteInputProps {
   id: string;
   placeholder: string;
@@ -526,7 +568,11 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
     source: 'curated',
   });
 
+  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
+  const gpsRequestIdRef = useRef<number>(0);
 
   const selectedStartOption = useMemo(
     () => START_LOCATION_OPTIONS.find((s) => s.id === startId) || null,
@@ -728,12 +774,83 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
   }
 
   function handleSelectStart(newStartId: string) {
+    gpsRequestIdRef.current += 1;
+    setIsLocating(false);
+    setLocationError(null);
     setStartId(newStartId);
     setManualRoundTripKm('');
     if (newStartId !== CUSTOM_ID) {
       setSelectedCustomStart(null);
       setCustomStartCity('');
     }
+  }
+
+  function handleUseCurrentLocation() {
+    setLocationError(null);
+
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError(
+        'Location access denied. Please pick a start location or type your city manually.',
+      );
+      return;
+    }
+
+    const requestId = gpsRequestIdRef.current + 1;
+    gpsRequestIdRef.current = requestId;
+    setIsLocating(true);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (gpsRequestIdRef.current !== requestId) return;
+
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          setIsLocating(false);
+          setLocationError(
+            'Location access denied. Please pick a start location or type your city manually.',
+          );
+          return;
+        }
+
+        const gpsPlaceId = `gps-${lat.toFixed(4)}-${lng.toFixed(4)}`;
+
+        // Immediately lock in GPS coordinates so OSRM road distance calculates right away
+        setStartId(CUSTOM_ID);
+        setManualRoundTripKm('');
+        setSelectedCustomStart({
+          id: gpsPlaceId,
+          name: 'Current Location',
+          region: 'Fetching area name...',
+          coords: { lat, lng },
+        });
+        setCustomStartCity('Current Location');
+        setIsLocating(false);
+
+        // In parallel, reverse-geocode via whitelisted Photon endpoint for a readable label
+        void reverseGeocodeCurrentLocation(lat, lng).then(({ name, region }) => {
+          if (gpsRequestIdRef.current !== requestId) return;
+          setSelectedCustomStart((prev) =>
+            prev && prev.id === gpsPlaceId
+              ? { ...prev, name, region }
+              : prev,
+          );
+          setCustomStartCity(name);
+        });
+      },
+      () => {
+        if (gpsRequestIdRef.current !== requestId) return;
+        setIsLocating(false);
+        setLocationError(
+          'Location access denied. Please pick a start location or type your city manually.',
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      },
+    );
   }
 
   function handleSelectDestination(newDestId: string) {
@@ -838,14 +955,21 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
                     placeholder="Search city or spot (e.g., Salem, Karur)"
                     ariaLabel="Custom start city"
                     query={customStartCity}
-                    onQueryChange={setCustomStartCity}
+                    onQueryChange={(val) => {
+                      setLocationError(null);
+                      setCustomStartCity(val);
+                    }}
                     selectedPlace={selectedCustomStart}
                     onSelectPlace={(place) => {
+                      gpsRequestIdRef.current += 1;
+                      setLocationError(null);
                       setSelectedCustomStart(place);
                       setCustomStartCity(place.name);
                       setManualRoundTripKm('');
                     }}
                     onClearPlace={() => {
+                      gpsRequestIdRef.current += 1;
+                      setLocationError(null);
                       setSelectedCustomStart(null);
                       setCustomStartCity('');
                     }}
@@ -898,25 +1022,49 @@ export const OutstationTripCalculator: React.FC<OutstationTripCalculatorProps> =
               </div>
             </div>
 
-            {/* Quick-pick Trichy start hubs */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {START_LOCATION_OPTIONS.map((hub) => {
-                const isSelected = startId === hub.id;
-                return (
-                  <button
-                    key={hub.id}
-                    type="button"
-                    onClick={() => handleSelectStart(hub.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#FF8A2B]/20 text-[#FFB86C] border-[#FF8A2B]/50'
-                        : 'bg-[#120F0C] text-[#A89E96] border-white/[0.1] hover:text-[#FAF7F2] hover:border-white/25'
-                    }`}
-                  >
-                    {hub.shortLabel}
-                  </button>
-                );
-              })}
+            {/* Quick-pick Trichy start hubs + Use Current Location GPS pill */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleUseCurrentLocation}
+                  disabled={isLocating}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer bg-[#FF8A2B]/15 text-[#FFB86C] border-[#FF8A2B]/50 hover:bg-[#FF8A2B]/25 hover:text-[#FAF7F2] disabled:opacity-70 disabled:cursor-wait"
+                >
+                  {isLocating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  ) : (
+                    <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isLocating ? 'Locating...' : 'Use Current Location'}</span>
+                </button>
+                {START_LOCATION_OPTIONS.map((hub) => {
+                  const isSelected = startId === hub.id;
+                  return (
+                    <button
+                      key={hub.id}
+                      type="button"
+                      onClick={() => handleSelectStart(hub.id)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors border cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#FF8A2B]/20 text-[#FFB86C] border-[#FF8A2B]/50'
+                          : 'bg-[#120F0C] text-[#A89E96] border-white/[0.1] hover:text-[#FAF7F2] hover:border-white/25'
+                      }`}
+                    >
+                      {hub.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {locationError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-amber-500/12 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed"
+                >
+                  {locationError}
+                </p>
+              )}
             </div>
 
             {/* Optional manual round-trip km override (shown prominently for custom city) */}
