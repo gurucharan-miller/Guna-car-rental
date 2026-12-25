@@ -62,7 +62,7 @@ export function HeroShowcase({
   const [videoReady, setVideoReady] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const isDesktop = useIsDesktop();
-  const enableParallax = isDesktop && !prefersReducedMotion;
+  const enableScrollFx = !prefersReducedMotion;
 
   useEffect(() => {
     if (videoRef.current && videoRef.current.readyState >= 2) {
@@ -78,13 +78,28 @@ export function HeroShowcase({
     offset: ['start start', 'end start'],
   });
 
-  // Layered GPU-only scroll parallax transforms (desktop-only >= 1024px)
-  const contentY = useTransform(scrollYProgress, [0, 1], [0, enableParallax ? -48 : 0]);
-  const contentScale = useTransform(scrollYProgress, [0, 1], [1, enableParallax ? 0.965 : 1]);
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, enableParallax ? 0.25 : 1]);
+  // GPU-only scroll transforms (transform + opacity only; respects prefers-reduced-motion)
+  const contentY = useTransform(scrollYProgress, [0, 0.25], [0, enableScrollFx ? -36 : 0]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.25], [1, enableScrollFx ? 0 : 1]);
 
-  const trustOpacity = useTransform(scrollYProgress, [0, 0.78], [1, enableParallax ? 0.18 : 1]);
-  const trustY = useTransform(scrollYProgress, [0, 1], [0, enableParallax ? -16 : 0]);
+  const trustOpacity = useTransform(scrollYProgress, [0, 0.45], [1, enableScrollFx ? 0 : 1]);
+  const trustY = useTransform(scrollYProgress, [0, 0.45], [0, enableScrollFx ? -18 : 0]);
+
+  const horizonOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.45, 1],
+    enableScrollFx ? [0.14, 0.72, 0.9] : [0.22, 0.22, 0.22],
+  );
+  const horizonY = useTransform(
+    scrollYProgress,
+    [0, 1],
+    enableScrollFx ? ['44%', '0%'] : ['24%', '24%'],
+  );
+  const horizonScaleY = useTransform(
+    scrollYProgress,
+    [0, 1],
+    enableScrollFx ? [0.7, 1.08] : [0.85, 0.85],
+  );
 
   return (
     <section
@@ -127,14 +142,27 @@ export function HeroShowcase({
         />
       </div>
 
+      {/* Rising Scroll-Linked Golden-Orange Horizon Glow (GPU transform + opacity only) */}
+      <motion.div
+        aria-hidden="true"
+        style={{
+          opacity: horizonOpacity,
+          y: horizonY,
+          scaleY: horizonScaleY,
+          background:
+            'radial-gradient(80% 75% at 50% 100%, rgba(255,180,90,0.62) 0%, rgba(240,120,24,0.42) 32%, rgba(201,72,8,0.12) 60%, rgba(7,7,7,0) 84%)',
+        }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-56 sm:h-72 z-[2] origin-bottom will-change-transform"
+      />
+
       {/* Top Spacer for Fixed Adaptive Navbar */}
       <div className="h-20 sm:h-28 shrink-0" aria-hidden="true" />
 
       {/* Main Content Layer: Crisp Left-Aligned Typography & Pill CTAs Over Full-Bleed Video */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-8 my-auto py-6 sm:py-8 lg:py-12">
         <motion.div
-          style={{ y: contentY, scale: contentScale, opacity: contentOpacity }}
-          className="max-w-2xl relative z-10"
+          style={{ y: contentY, opacity: contentOpacity }}
+          className="max-w-2xl relative z-10 will-change-transform"
         >
             {/* Burnt-Orange (#F2741F) & Yellow-Gold (#F5D01A) Micro-Badge Accent */}
             <motion.div

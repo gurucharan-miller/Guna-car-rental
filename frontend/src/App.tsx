@@ -5,7 +5,6 @@ import {
   motion,
   useReducedMotion,
   useScroll,
-  useSpring,
   useTransform,
 } from 'motion/react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -44,6 +43,7 @@ import { OfferBanner } from './components/OfferBanner';
 import { OutstationTripCalculator } from './components/OutstationTripCalculator';
 import { PolicyModal, type PolicyDocumentType } from './components/PolicyModal';
 import { RatesTermsSection } from './components/RatesTermsSection';
+import { ScrollProgressSteps } from './components/ScrollProgressSteps';
 import {
   SEO_LANDING_ROUTES,
   SEO_LANDING_ROUTE_LIST,
@@ -123,70 +123,6 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
-function HowItWorksStepsGrid() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const prefersReducedMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ['start 78%', 'end 68%'],
-  });
-  const lineProgress = useSpring(scrollYProgress, {
-    stiffness: 140,
-    damping: 26,
-    restDelta: 0.001,
-  });
-
-  return (
-    <div ref={containerRef} className="relative mb-24">
-      {/* Desktop Horizontal Scroll-Driven Connector Track (lg+) */}
-      <div
-        aria-hidden="true"
-        className="hidden lg:block pointer-events-none absolute top-[46px] left-[8%] right-[8%] h-[2px] rounded-full bg-white/[0.08] overflow-hidden"
-      >
-        <motion.div
-          style={{ scaleX: prefersReducedMotion ? 1 : lineProgress }}
-          className="h-full w-full origin-left bg-gradient-to-r from-[#C94808] via-[#F2741F] to-[#F5D01A] shadow-[0_0_12px_rgba(242,116,31,0.7)]"
-        />
-      </div>
-
-      {/* Mobile / Tablet Vertical Scroll-Driven Rail (< lg) */}
-      <div
-        aria-hidden="true"
-        className="lg:hidden pointer-events-none absolute top-6 bottom-6 left-4 w-[2px] rounded-full bg-white/[0.08] overflow-hidden"
-      >
-        <motion.div
-          style={{ scaleY: prefersReducedMotion ? 1 : lineProgress }}
-          className="w-full h-full origin-top bg-gradient-to-b from-[#C94808] via-[#F2741F] to-[#F5D01A] shadow-[0_0_10px_rgba(242,116,31,0.65)]"
-        />
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pl-9 lg:pl-0">
-        {HOW_IT_WORKS_STEPS.map((step, idx) => (
-          <motion.div
-            key={step.number}
-            initial={{ opacity: 0, y: 20, scale: 0.985 }}
-            whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={SCROLL_VIEWPORT}
-            transition={{
-              duration: 0.48,
-              delay: Math.min(idx * 0.07, 0.24),
-              ease: CHOREO_EASE,
-            }}
-            className="obsidian-bento-glow hover-lift-desktop rounded-3xl p-6 flex flex-col"
-          >
-            <div className="w-11 h-11 rounded-full bg-gradient-to-b from-[#FF9D42]/28 to-[#C94808]/12 border border-[#FF8A2B]/45 shadow-[0_0_24px_-4px_rgba(242,107,29,0.65)] flex items-center justify-center mb-5">
-              <span className="font-mono tabular-nums text-xs font-bold text-[#FFB86C]">
-                {step.number}
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-[#FAF7F2] mb-2">{step.title}</h3>
-            <p className="text-sm text-[#A89E96] leading-relaxed">{step.description}</p>
-          </motion.div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function ContactHorizonBanner({ children }: { children: React.ReactNode }) {
   const bannerRef = useRef<HTMLDivElement | null>(null);
@@ -1142,7 +1078,7 @@ export default function App() {
               </h2>
             </MaskedReveal>
 
-            <HowItWorksStepsGrid />
+            <ScrollProgressSteps steps={HOW_IT_WORKS_STEPS} />
           </div>
         </section>
 
